@@ -4,7 +4,6 @@
 !.env.example
 
 # Scaffolding lokal Supabase CLI (project ini memakai backend/supabase/)
-supabase/
 
 # OS & Editor
 .DS_Store
