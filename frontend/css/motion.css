@@ -1,0 +1,221 @@
+/* ==========================================================================
+   FINDINEER — Motion & Choreography System
+   Inspired directly by the Red Animated UI Video Reference:
+   1. 4-Act Hero Multi-Screen Choreography (Layer Drop, Side Slide, Radar Pulse, Box Pack)
+   2. Staggered Collectible & Menu Card Reveals
+   3. Tactile Micro-interactions + Accessible Reduced-Motion Support
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   KEYFRAMES: HERO VIDEO MOTION LANGUAGE
+   -------------------------------------------------------------------------- */
+@keyframes phone-enter-left {
+  0% { opacity: 0; transform: translateY(36px) rotate(-5deg) scale(0.94); }
+  100% { opacity: 1; transform: translateY(8px) rotate(-2.5deg) scale(1); }
+}
+
+@keyframes phone-enter-center {
+  0% { opacity: 0; transform: translateY(48px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(-6px) scale(1); }
+}
+
+@keyframes phone-enter-right {
+  0% { opacity: 0; transform: translateY(36px) rotate(5deg) scale(0.94); }
+  100% { opacity: 1; transform: translateY(8px) rotate(2.5deg) scale(1); }
+}
+
+@keyframes sticker-pop {
+  0%, 100% { transform: rotate(-6deg) scale(1); }
+  50% { transform: rotate(4deg) scale(1.08); }
+}
+
+@keyframes float-gentle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes layer-snap-1 {
+  0% { transform: translateY(-34px) scale(0.94); opacity: 0.7; }
+  65% { transform: translateY(3px) scale(1.02); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes layer-snap-2 {
+  0% { transform: translateY(-22px) rotate(-3deg); opacity: 0.75; }
+  70% { transform: translateY(2px) rotate(1deg); opacity: 1; }
+  100% { transform: translateY(0) rotate(0deg); opacity: 1; }
+}
+@keyframes layer-snap-3 {
+  0% { transform: translateY(-10px) scaleX(0.95); opacity: 0.85; }
+  100% { transform: translateY(0) scaleX(1); opacity: 1; }
+}
+@keyframes layer-snap-4 {
+  0% { transform: translateY(8px); opacity: 0.85; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes layer-snap-5 {
+  0% { transform: translateY(18px); opacity: 0.85; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes slide-in-side-l {
+  0% { transform: translateX(-44px) rotate(-8deg); opacity: 0; }
+  100% { transform: translateX(0) rotate(0deg); opacity: 1; }
+}
+@keyframes slide-in-side-r {
+  0% { transform: translateX(44px) rotate(8deg); opacity: 0; }
+  100% { transform: translateX(0) rotate(0deg); opacity: 1; }
+}
+
+@keyframes radar-ping {
+  0% { transform: scale(0.45); opacity: 0.9; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+
+@keyframes pin-drop {
+  0% { transform: translateY(-24px) scale(0.6); opacity: 0; }
+  70% { transform: translateY(3px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes box-arrive {
+  0% { transform: translateY(28px) scale(0.85); opacity: 0; }
+  65% { transform: translateY(-4px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes card-reveal-pop {
+  0% { opacity: 0; transform: translateY(22px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cart-pulse {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+/* --------------------------------------------------------------------------
+   TRI-SCREEN HERO STAGE MOTION CLASSES
+   -------------------------------------------------------------------------- */
+.stage-phone-left {
+  animation: phone-enter-left 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.stage-phone-center {
+  animation: phone-enter-center 0.7s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.stage-phone-right {
+  animation: phone-enter-right 0.7s 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.stage-sticker-wobble {
+  animation: sticker-pop 3.2s ease-in-out infinite;
+}
+
+.stage-food-float {
+  animation: float-gentle 3s ease-in-out infinite;
+}
+
+/* Center Screen 4-Act Scene Specific Transitions */
+.stack-anim .layer-1 { animation: layer-snap-1 0.65s 0.08s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.stack-anim .layer-2 { animation: layer-snap-2 0.65s 0.16s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.stack-anim .layer-3 { animation: layer-snap-3 0.55s 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.stack-anim .layer-4 { animation: layer-snap-4 0.55s 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.stack-anim .layer-5 { animation: layer-snap-5 0.55s 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+.combo-anim .combo-left { animation: slide-in-side-l 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.combo-anim .combo-right { animation: slide-in-side-r 0.55s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+.radar-ring-1 { animation: radar-ping 2.2s ease-out infinite; }
+.radar-ring-2 { animation: radar-ping 2.2s 0.8s ease-out infinite; }
+.radar-pin-1 { animation: pin-drop 0.5s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.radar-pin-2 { animation: pin-drop 0.5s 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.radar-pin-3 { animation: pin-drop 0.5s 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+.box-anim { animation: box-arrive 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* --------------------------------------------------------------------------
+   SCROLL REVEAL FOR CARDS (Controlled via IntersectionObserver + Safe Fallback)
+   -------------------------------------------------------------------------- */
+.reveal-card {
+  animation: card-reveal-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal-card:nth-child(2) { animation-delay: 0.06s; }
+.reveal-card:nth-child(3) { animation-delay: 0.12s; }
+.reveal-card:nth-child(4) { animation-delay: 0.18s; }
+.reveal-card:nth-child(5) { animation-delay: 0.24s; }
+.reveal-card:nth-child(6) { animation-delay: 0.3s; }
+
+.is-pulsing {
+  animation: cart-pulse 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* --------------------------------------------------------------------------
+   GLOBAL ROUTE, MODAL, TOAST & CHART MICRO-CHOREOGRAPHY
+   -------------------------------------------------------------------------- */
+@keyframes page-enter-slide {
+  0% { opacity: 0.78; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes modal-pop-in {
+  0% { opacity: 0; transform: scale(0.94) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes toast-slide-in {
+  0% { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes bar-grow-y {
+  0% { transform: scaleY(0.12); opacity: 0.4; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+
+.page-enter {
+  animation: page-enter-slide 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chart-bar-anim {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: bar-grow-y 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* --------------------------------------------------------------------------
+   REDUCED MOTION ACCESSIBILITY
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .stage-phone-left,
+  .stage-phone-center,
+  .stage-phone-right,
+  .stage-sticker-wobble,
+  .stage-food-float,
+  .stack-anim *,
+  .combo-anim *,
+  .radar-ring-1,
+  .radar-ring-2,
+  .radar-pin-1,
+  .radar-pin-2,
+  .radar-pin-3,
+  .box-anim,
+  .reveal-card,
+  .page-enter,
+  .modal-card,
+  .toast-item,
+  .chart-bar-anim {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+body.reduce-motion-paused .stage-sticker-wobble,
+body.reduce-motion-paused .stage-food-float,
+body.reduce-motion-paused .radar-ring-1,
+body.reduce-motion-paused .radar-ring-2 {
+  animation-play-state: paused !important;
+}
