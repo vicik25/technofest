@@ -39,6 +39,33 @@ export function normalizeWaNumber(raw) {
 }
 
 /**
+ * Menerjemahkan galat PostgREST "fungsi/tabel tidak ditemukan" menjadi pesan
+ * yang memberi tahu file migrasi mana yang belum dijalankan.
+ * @param {any} error
+ * @param {string} feature Contoh: 'Aksi admin'
+ * @param {string} [migrationFile]
+ * @returns {any} Galat asli bila bukan karena migrasi.
+ */
+export function migrationHint(error, feature, migrationFile = '16_admin_ops_payment_timeout_push.sql') {
+  const code = error?.code || '';
+  const message = String(error?.message || '');
+  const missing =
+    code === 'PGRST202' ||
+    code === 'PGRST205' ||
+    code === '42883' ||
+    /could not find the (function|table)|does not exist|schema cache/i.test(message);
+
+  if (!missing) return error;
+
+  const hint = new Error(
+    `${feature} belum tersedia di database. Jalankan migrasi ` +
+      `backend/supabase/${migrationFile} di Supabase SQL Editor, lalu coba lagi.`
+  );
+  hint.cause = error;
+  return hint;
+}
+
+/**
  * Mengonversi nomor WhatsApp menjadi email internal tanpa OTP untuk Supabase Auth.
  * @param {string} noWa
  * @returns {string}

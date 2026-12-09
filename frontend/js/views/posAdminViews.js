@@ -6,6 +6,7 @@
 import { ICONS, renderStars } from '../icons.js';
 import { getFoodArtForCategory } from '../foodArt.js';
 import { getState } from '../state.js';
+import { isLive } from '../liveBackend.js';
 import {
   fetchOwnerProducts,
   fetchStoreOrders,
@@ -95,7 +96,10 @@ export function renderPosPage() {
 
   const posCart = state.posCart;
   const total = posCart.items.reduce((s, i) => s + i.harga * i.qty, 0);
-  const enabledPayments = ['tunai', 'qris', 'transfer'].filter((m) => store.metode_bayar_aktif?.[m]);
+  // Mode live: create_pos_order hanya menerima tunai/QRIS. Transfer tetap
+  // tersedia untuk pesanan online lewat bukti bayar.
+  const posMethods = isLive() ? ['tunai', 'qris'] : ['tunai', 'qris', 'transfer'];
+  const enabledPayments = posMethods.filter((m) => store.metode_bayar_aktif?.[m]);
   if (!enabledPayments.includes(posCart.metodeBayar)) {
     posCart.metodeBayar = enabledPayments[0] || 'tunai';
   }
