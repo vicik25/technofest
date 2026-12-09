@@ -385,6 +385,14 @@ export function renderOrdersPage({ tab = 'active', openReviewOrderId = null } = 
 
   const steps = ['placed', 'confirmed', 'preparing', 'ready', 'completed'];
 
+  const paymentDeadline = (ord) => {
+    const iso = ord.payment_due_at || ord.payment?.expires_at;
+    if (!iso) return null;
+    const due = new Date(iso);
+    if (Number.isNaN(due.getTime())) return null;
+    return { iso, remainingMs: due.getTime() - Date.now(), expired: due.getTime() <= Date.now() };
+  };
+
   const renderOrderCard = (ord) => {
     const payStatus = ord.status_bayar;
     const payBadgeCls =
@@ -404,6 +412,7 @@ export function renderOrdersPage({ tab = 'active', openReviewOrderId = null } = 
     const isCancelledOrRejected = ['rejected', 'cancelled'].includes(ord.status_pesanan);
     const curStepIdx = steps.indexOf(ord.status_pesanan);
     const payInfo = ord.paymentInfo || getStorePaymentInfo(ord.store_id);
+    const deadline = paymentDeadline(ord);
 
     const serviceBadge =
       ord.mode_layanan === 'dine_in'
@@ -490,6 +499,34 @@ export function renderOrdersPage({ tab = 'active', openReviewOrderId = null } = 
         }
 
         ${
+          payStatus === 'expired'
+            ? `
+              <div class="notice-banner is-err">
+                <div>
+                  <strong>Pembayaran kedaluwarsa.</strong>
+                  Batas waktu pembayaran habis sehingga pesanan dibatalkan otomatis dan stok dikembalikan.
+                  Silakan buat pesanan baru.
+                </div>
+              </div>
+            `
+            : ''
+        }
+
+        ${
+          deadline && payStatus === 'unpaid'
+            ? `
+              <div class="notice-banner ${deadline.expired ? 'is-err' : 'is-warn'}">
+                <div>
+                  <strong>${deadline.expired ? 'Batas waktu pembayaran sudah lewat.' : 'Batas waktu pembayaran'}:</strong>
+                  ${escapeHtml(formatDateTimeId(deadline.iso))} WIB.
+                  ${deadline.expired ? 'Pesanan akan dibatalkan otomatis.' : 'Unggah bukti sebelum tenggat agar pesanan diproses.'}
+                </div>
+              </div>
+            `
+            : ''
+        }
+
+        ${
           needsDigitalPayment
             ? `
               <div class="paper-well stack-md" style="background:var(--warn-bg);border-color:var(--warn-border);">
@@ -525,11 +562,16 @@ export function renderOrdersPage({ tab = 'active', openReviewOrderId = null } = 
                       `
                   }
                   <div class="stack-sm" style="min-width:230px;">
-                    <label class="btn btn-primary" style="cursor:pointer;">
-                      ${ICONS.upload} <span>Unggah bukti bayar (JPG/PNG)</span>
-                      <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" data-action="upload-payment-proof" data-order-id="${escapeHtml(ord.id)}" />
-                    </label>
-                    <span class="text-muted" style="font-size:0.76rem;">Maks. 2 MB. Status berubah menjadi Menunggu konfirmasi.</span>
+                    ${
+                      deadline?.expired
+                        ? `<span class="badge badge-err">Tenggat lewat</span>
+                           <span class="text-muted" style="font-size:0.76rem;">Pesanan akan dibatalkan otomatis. Silakan buat pesanan baru.</span>`
+                        : `<label class="btn btn-primary" style="cursor:pointer;">
+                             ${ICONS.upload} <span>Unggah bukti bayar (JPG/PNG)</span>
+                             <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" data-action="upload-payment-proof" data-order-id="${escapeHtml(ord.id)}" />
+                           </label>
+                           <span class="text-muted" style="font-size:0.76rem;">Maks. 2 MB. Status berubah menjadi Menunggu konfirmasi.</span>`
+                    }
                   </div>
                 </div>
               </div>

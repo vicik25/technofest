@@ -12,11 +12,15 @@
  *   - pendaftaran pelanggan & pemilik + pembuatan profil toko
  *   - checkout, riwayat pesanan, bukti bayar, konfirmasi/tolak, ulasan
  *   - pengaturan QRIS/rekening toko, notifikasi, ringkasan laporan
+ *   - POS, produk + HPP, laporan/biaya, simulasi, PIN kasir
+ *   - dashboard admin: verifikasi toko, moderasi ulasan, foodcourt
+ *   - batas waktu pembayaran + push FCM (lihat migrasi 16)
  *
- * POS, simulasi bisnis, dan admin masih memakai data demo.
+ * Modul ini menyimpan cache agar view tetap dapat membaca data secara sinkron,
+ * lalu menyelaraskan `state.db` (hydrateLocalDb) supaya komponen lama ikut live.
  */
 
-import { getState, persistActiveVenueBooking, persistSession } from './state.js';
+import { getState, notifyState, persistActiveVenueBooking, persistSession } from './state.js';
 import { isStoreOpenNow } from './utils.js';
 
 const DEMO_ACCOUNTS = {
@@ -41,6 +45,18 @@ const live = {
   storeOrdersByStore: new Map(),
   paymentInfoByStore: new Map(),
   notifications: [],
+  // Workspace pemilik
+  ownerProductsByStore: new Map(),
+  expensesByStore: new Map(),
+  reportsByKey: new Map(),
+  // Workspace admin
+  adminStores: [],
+  adminProfiles: [],
+  adminReviews: [],
+  adminTables: [],
+  // Pengaturan & pembersihan
+  paymentTimeoutMinutes: 60,
+  lastExpiryCheck: 0,
 };
 
 function authErrorMessage(err) {
@@ -66,6 +82,22 @@ function authErrorMessage(err) {
 function defaultJamBuka() {
   const day = { open: '09:00', close: '21:00', closed: false };
   return { '0': { ...day }, '1': { ...day }, '2': { ...day }, '3': { ...day }, '4': { ...day }, '5': { ...day }, '6': { ...day } };
+}
+
+function isDataUrl(value) {
+  return typeof value === 'string' && value.startsWith('data:image/');
+}
+
+async function uploadStoreImage(storeId, folder, dataUrl, baseName) {
+  const file = dataUrlToFile(dataUrl, baseName);
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  return live.api.uploadMedia(`stores/${storeId}/${folder}/${baseName}-${Date.now()}.${ext}`, file);
+}
+
+async function uploadOwnerImage(userId, dataUrl, baseName) {
+  const file = dataUrlToFile(dataUrl, baseName);
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  return live.api.uploadPreRegisterMedia(userId, `${baseName}-${Date.now()}.${ext}`, file);
 }
 
 function mapTable(row) {
@@ -235,6 +267,10 @@ export async function bootstrapLive() {
     live.enabled = true;
     live.ready = true;
     live.error = null;
+
+    await maybeExpirePayments(true);
+    hydrateLocalDb();
+    startRealtime();
     return true;
   } catch (err) {
     console.warn('[live] Supabase tidak aktif, memakai data demo:', err);
@@ -259,6 +295,9 @@ export async function liveSignIn({ noWa, password }) {
   live.profile = await live.api.getCurrentProfile();
   syncLocalSession(live.profile);
   await loadUserData();
+  hydrateLocalDb();
+  await maybeExpirePayments(true);
+  startRealtime();
   return live.profile;
 }
 
@@ -280,14 +319,19 @@ export async function liveSignUpAccount({ nama, noWa, password, role = 'customer
   live.profile = await live.api.getCurrentProfile();
   syncLocalSession(live.profile);
   await loadUserData();
+  hydrateLocalDb();
+  await maybeExpirePayments(true);
+  startRealtime();
   return live.profile;
 }
 
 export async function liveSignOut() {
+  cleanupRealtime();
   await live.api.signOut();
   live.profile = null;
   clearUserData();
   syncLocalSession(null);
+  hydrateLocalDb();
 }
 
 export async function liveDemoLogin(role) {
@@ -328,8 +372,30 @@ export async function liveRegisterOrUpdateStore(input) {
     preorder_min_jam: input.preorder_min_jam ?? existing?.preorder_min_jam ?? 24,
   };
 
+  // Gambar dari form masih berupa data URL; unggah ke Storage agar database
+  // hanya menyimpan URL publik yang ringkas.
+  if (isDataUrl(storeData.logo_url)) {
+    storeData.logo_url = existing
+      ? await uploadStoreImage(existing.id, 'brand', storeData.logo_url, 'logo')
+      : await uploadOwnerImage(live.profile.id, storeData.logo_url, 'logo');
+  }
+  if (isDataUrl(storeData.foto_url)) {
+    storeData.foto_url = existing
+      ? await uploadStoreImage(existing.id, 'brand', storeData.foto_url, 'banner')
+      : await uploadOwnerImage(live.profile.id, storeData.foto_url, 'banner');
+  }
+
   let store;
   if (existing) {
+    // Private POS langsung aktif; kembali ke Public harus menunggu verifikasi admin.
+    if (storeData.mode_toko === 'private') {
+      storeData.status_verifikasi = 'approved';
+      storeData.alasan_tolak = null;
+    } else if (existing.mode_toko === 'private') {
+      storeData.status_verifikasi = 'pending';
+      storeData.alasan_tolak = null;
+    }
+
     const { data, error } = await live.supabase
       .from('stores')
       .update(storeData)
@@ -369,6 +435,14 @@ export async function liveRegisterOrUpdateStore(input) {
   } catch (err) {
     console.warn('[live] gagal menyegarkan marketplace setelah simpan toko', err);
   }
+
+  try {
+    await loadUserData();
+  } catch (err) {
+    console.warn('[live] gagal menyegarkan workspace setelah simpan toko', err);
+  }
+  hydrateLocalDb();
+  notifyState();
 
   return store;
 }
@@ -440,6 +514,13 @@ function clearUserData() {
   live.storeOrdersByStore = new Map();
   live.paymentInfoByStore = new Map();
   live.notifications = [];
+  live.ownerProductsByStore = new Map();
+  live.expensesByStore = new Map();
+  live.reportsByKey = new Map();
+  live.adminStores = [];
+  live.adminProfiles = [];
+  live.adminReviews = [];
+  live.adminTables = [];
 }
 
 async function loadNotifications() {
@@ -507,29 +588,397 @@ async function loadStoreOrders(storeId) {
   }
 }
 
+// ==========================================================================
+// WORKSPACE PEMILIK: PRODUK, LAPORAN, BIAYA, SIMULASI
+// ==========================================================================
+
+function jakartaToday() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function addDays(dateStr, delta) {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+function reportRange(period = '7d', customStart = null, customEnd = null) {
+  const today = jakartaToday();
+  if (period === 'today') return { start: today, end: today };
+  if (period === '30d') return { start: addDays(today, -29), end: today };
+  if (period === 'custom' && customStart && customEnd) {
+    return { start: customStart, end: customEnd };
+  }
+  return { start: addDays(today, -6), end: today };
+}
+
+function reportCacheKey(storeId, { period = '7d', source = 'all', customStart = null, customEnd = null } = {}) {
+  const start = period === 'custom' ? customStart || '' : '';
+  const end = period === 'custom' ? customEnd || '' : '';
+  return `${storeId}|${period}|${source}|${start}|${end}`;
+}
+
+function emptyReport() {
+  return {
+    omzet: 0,
+    hpp: 0,
+    labaKotor: 0,
+    biayaOps: 0,
+    totalMonthlyExpenses: 0,
+    estLabaBersih: 0,
+    transaksi: 0,
+    dailySeries: [],
+    hourlyBuckets: Array.from({ length: 13 }, (_, idx) => ({ hour: idx + 9, count: 0 })),
+    topProducts: [],
+    expenses: [],
+  };
+}
+
+function mapReport(storeId, raw, expenses) {
+  const summary = raw?.summary || {};
+  const days = Array.isArray(raw?.daily_series) ? raw.daily_series : [];
+  const totalDays = days.length;
+  const monthKey = jakartaToday().slice(0, 7);
+  const monthlyExpenses = (expenses || [])
+    .filter((e) => String(e.tanggal || '').slice(0, 7) === monthKey)
+    .reduce((sum, e) => sum + Number(e.nominal || 0), 0);
+
+  const dailySeries = days.map((d) => {
+    const date = typeof d.tanggal === 'string' ? d.tanggal : String(d.tanggal || '').slice(0, 10);
+    const dt = new Date(`${date}T00:00:00+07:00`);
+    const label =
+      totalDays <= 7
+        ? new Intl.DateTimeFormat('id-ID', { weekday: 'short', timeZone: 'Asia/Jakarta' }).format(dt)
+        : new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', timeZone: 'Asia/Jakarta' }).format(dt);
+    return {
+      date,
+      label,
+      online: Number(d.omzet_online) || 0,
+      pos: Number(d.omzet_pos) || 0,
+    };
+  });
+
+  const hourlyBuckets = Array.from({ length: 13 }, (_, idx) => ({ hour: idx + 9, count: 0 }));
+  for (const h of raw?.hourly_series || []) {
+    const idx = Number(h.jam) - 9;
+    if (idx >= 0 && idx < hourlyBuckets.length) {
+      hourlyBuckets[idx].count = Number(h.transaksi) || 0;
+    }
+  }
+
+  const topProducts = (raw?.top_products || []).slice(0, 6).map((p) => ({
+    productId: p.product_id || null,
+    nama: p.nama || 'Produk',
+    qty: Number(p.terjual) || 0,
+    omzet: Number(p.omzet) || 0,
+    hpp: Number(p.total_hpp) || 0,
+    marginPct: Number(p.margin_persen) || 0,
+  }));
+
+  return {
+    omzet: Number(summary.omzet) || 0,
+    hpp: Number(summary.hpp) || 0,
+    labaKotor: Number(summary.laba_kotor) || 0,
+    biayaOps: Number(summary.biaya_operasional) || 0,
+    totalMonthlyExpenses: monthlyExpenses,
+    estLabaBersih: Number(summary.estimasi_laba_bersih) || 0,
+    transaksi: Number(summary.jumlah_transaksi) || 0,
+    dailySeries,
+    hourlyBuckets,
+    topProducts,
+    expenses: expenses || [],
+  };
+}
+
+async function loadOwnerProducts(storeId) {
+  try {
+    const rows = await live.api.fetchOwnerProducts(storeId);
+    live.ownerProductsByStore.set(
+      storeId,
+      (rows || []).map((p) => ({
+        ...p,
+        hpp: p.hpp ?? p.product_costs?.hpp ?? null,
+        aktif: p.aktif !== false,
+      }))
+    );
+  } catch (err) {
+    console.warn('[live] gagal memuat produk pemilik', storeId, err);
+    if (!live.ownerProductsByStore.has(storeId)) live.ownerProductsByStore.set(storeId, []);
+  }
+}
+
+async function loadOwnerExpenses(storeId) {
+  try {
+    const rows = await live.api.fetchExpenses(storeId);
+    live.expensesByStore.set(storeId, rows || []);
+  } catch (err) {
+    console.warn('[live] gagal memuat biaya operasional', storeId, err);
+    if (!live.expensesByStore.has(storeId)) live.expensesByStore.set(storeId, []);
+  }
+}
+
+async function loadOwnerTables(storeId) {
+  const store =
+    live.profile?.store?.id === storeId
+      ? live.profile.store
+      : live.stores.find((s) => s.id === storeId);
+  if (!store) return;
+  try {
+    let query = live.supabase.from('store_tables').select('*').eq('aktif', true);
+    query = store.venue_id ? query.eq('venue_id', store.venue_id) : query.eq('store_id', storeId);
+    const { data, error } = await query.order('nomor', { ascending: true });
+    if (error) throw error;
+    live.tablesByStore.set(storeId, (data || []).map(mapTable));
+  } catch (err) {
+    console.warn('[live] gagal memuat meja pemilik', storeId, err);
+    if (!live.tablesByStore.has(storeId)) live.tablesByStore.set(storeId, []);
+  }
+}
+
+async function loadReport(storeId, options = {}, force = false) {
+  const key = reportCacheKey(storeId, options);
+  if (!force && live.reportsByKey.has(key)) return live.reportsByKey.get(key);
+
+  const { start, end } = reportRange(options.period, options.customStart, options.customEnd);
+  const source = options.source || 'all';
+  const expenses = live.expensesByStore.get(storeId) || [];
+  try {
+    const raw = await live.api.getReport(storeId, start, end, source);
+    const mapped = mapReport(storeId, raw, expenses);
+    live.reportsByKey.set(key, mapped);
+    return mapped;
+  } catch (err) {
+    console.warn('[live] gagal memuat laporan', storeId, options, err);
+    const fallback = emptyReport();
+    live.reportsByKey.set(key, fallback);
+    return fallback;
+  }
+}
+
+async function loadOwnerData(storeId) {
+  if (!storeId) return;
+  await loadPaymentInfo([storeId]);
+  await Promise.all([
+    loadStoreOrders(storeId),
+    loadOwnerProducts(storeId),
+    loadOwnerExpenses(storeId),
+    loadOwnerTables(storeId),
+  ]);
+  await Promise.all(
+    ['today', '7d', '30d'].map((period) => loadReport(storeId, { period, source: 'all' }, true))
+  );
+}
+
+// ==========================================================================
+// WORKSPACE ADMIN
+// ==========================================================================
+
+async function loadAdminData() {
+  if (!live.profile || live.profile.role !== 'admin') return;
+  const [stores, profiles, reviews, tablesRes] = await Promise.all([
+    live.api.fetchAdminStores().catch((err) => {
+      console.warn('[live] gagal memuat daftar toko admin', err);
+      return [];
+    }),
+    live.api.fetchAdminProfiles().catch((err) => {
+      console.warn('[live] gagal memuat profil admin', err);
+      return [];
+    }),
+    live.api.fetchAdminReviews().catch((err) => {
+      console.warn('[live] gagal memuat ulasan admin', err);
+      return [];
+    }),
+    // Admin perlu melihat meja nonaktif juga agar jumlah meja saat diedit akurat.
+    live.supabase
+      .from('store_tables')
+      .select('*')
+      .order('nomor', { ascending: true })
+      .then(({ data, error }) => {
+        if (error) {
+          console.warn('[live] gagal memuat semua meja admin', error);
+          return [];
+        }
+        return (data || []).map(mapTable);
+      }),
+  ]);
+  live.adminStores = stores;
+  live.adminProfiles = profiles;
+  live.adminReviews = reviews;
+  live.adminTables = tablesRes;
+}
+
+// ==========================================================================
+// HIDRASI state.db UNTUK VIEW YANG MEMBACA DATA SINKRON
+// ==========================================================================
+
+function hydrateLocalDb() {
+  if (!live.enabled) return;
+
+  const state = getState();
+  const db = state.db;
+
+  const storeMap = new Map();
+  for (const store of live.stores) storeMap.set(store.id, store);
+  if (live.profile?.store) {
+    storeMap.set(live.profile.store.id, {
+      ...live.profile.store,
+      isOpenNow: isStoreOpenNow(live.profile.store.jam_buka),
+    });
+  }
+  for (const store of live.adminStores) storeMap.set(store.id, store);
+  db.stores = [...storeMap.values()];
+
+  const productMap = new Map();
+  for (const detail of live.storeDetails.values()) {
+    for (const product of detail?.products || []) {
+      productMap.set(product.id, { ...product, hpp: product.hpp ?? null });
+    }
+  }
+  for (const products of live.ownerProductsByStore.values()) {
+    for (const product of products) productMap.set(product.id, { ...product });
+  }
+  db.products = [...productMap.values()];
+
+  if (live.profile) {
+    const profiles = live.profile.role === 'admin'
+      ? (live.adminProfiles.length ? live.adminProfiles : [live.profile])
+      : [live.profile];
+    db.profiles = profiles.map((p) => ({ ...p }));
+  } else {
+    db.profiles = [];
+  }
+
+  const orderMap = new Map();
+  for (const order of live.myOrders) orderMap.set(order.id, order);
+  for (const orders of live.storeOrdersByStore.values()) {
+    for (const order of orders) orderMap.set(order.id, order);
+  }
+  db.orders = [...orderMap.values()];
+
+  const reviewMap = new Map();
+  if (live.profile?.role === 'admin') {
+    for (const review of live.adminReviews) reviewMap.set(review.id, review);
+  } else {
+    for (const detail of live.storeDetails.values()) {
+      for (const review of detail?.reviews || []) reviewMap.set(review.id, review);
+    }
+  }
+  db.reviews = [...reviewMap.values()];
+
+  const expenseMap = new Map();
+  for (const expenses of live.expensesByStore.values()) {
+    for (const expense of expenses) expenseMap.set(expense.id, expense);
+  }
+  db.expenses = [...expenseMap.values()];
+
+  db.storePaymentInfo = Object.fromEntries(live.paymentInfoByStore.entries());
+  db.notifications = live.notifications;
+
+  const tableMap = new Map();
+  for (const tables of live.tablesByStore.values()) {
+    for (const table of tables) tableMap.set(table.id, table);
+  }
+  for (const tables of live.sharedTablesByVenue.values()) {
+    for (const table of tables) tableMap.set(table.id, table);
+  }
+  for (const table of live.adminTables) tableMap.set(table.id, table);
+  db.storeTables = [...tableMap.values()];
+  db.venues = live.venues.map((v) => ({ ...v }));
+}
+
+// ==========================================================================
+// PEMBERSIHAN PEMBAYARAN KEDALUWARSA + REALTIME
+// ==========================================================================
+
+async function maybeExpirePayments(force = false) {
+  if (!live.enabled || !live.profile) return 0;
+  const now = Date.now();
+  if (!force && now - live.lastExpiryCheck < 60_000) return 0;
+  live.lastExpiryCheck = now;
+  try {
+    const count = await live.api.expireUnpaidOrders();
+    if (count > 0) await refreshOrderData();
+    return count || 0;
+  } catch (err) {
+    console.warn('[live] gagal membersihkan pembayaran kedaluwarsa', err);
+    return 0;
+  }
+}
+
+let realtimeChannels = [];
+let refreshTimer = null;
+
+function cleanupRealtime() {
+  for (const channel of realtimeChannels) {
+    try {
+      live.supabase.removeChannel(channel);
+    } catch {
+      // abaikan
+    }
+  }
+  realtimeChannels = [];
+  if (refreshTimer) {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
+  }
+}
+
+function scheduleLiveRefresh() {
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async () => {
+    refreshTimer = null;
+    await refreshOrderData();
+    hydrateLocalDb();
+    notifyState();
+  }, 900);
+}
+
+function startRealtime() {
+  cleanupRealtime();
+  if (!live.enabled || !live.profile || !live.api) return;
+
+  if (live.profile.role === 'owner' && live.profile.store?.id) {
+    realtimeChannels.push(live.api.subscribeStoreOrders(live.profile.store.id, scheduleLiveRefresh));
+  } else if (live.profile.role === 'customer') {
+    realtimeChannels.push(live.api.subscribeCustomerOrders(live.profile.id, scheduleLiveRefresh));
+  }
+  realtimeChannels.push(live.api.subscribeNotifications(live.profile.id, scheduleLiveRefresh));
+}
+
 async function loadUserData() {
   clearUserData();
-  if (!live.profile) return;
+  if (!live.profile) {
+    hydrateLocalDb();
+    return;
+  }
   await loadNotifications();
   if (live.profile.role === 'owner') {
     persistActiveVenueBooking(null);
-    const store = live.profile.store;
-    if (store?.id) {
-      await loadStoreOrders(store.id);
+    const storeId = live.profile.store?.id;
+    if (storeId) {
+      await loadOwnerData(storeId);
+      const store = live.profile.store;
       if (!store.venue_id && store.pakai_nomor_meja) {
         try {
-          const ownerTables = await live.api.fetchOwnerStoreTables(store.id);
-          live.tablesByStore.set(store.id, (ownerTables || []).map(mapTable));
+          const ownerTables = await live.api.fetchOwnerStoreTables(storeId);
+          live.tablesByStore.set(storeId, (ownerTables || []).map(mapTable));
         } catch (err) {
-          console.warn('[live] gagal memuat meja pemilik', store.id, err);
+          console.warn('[live] gagal memuat meja pemilik', storeId, err);
         }
       }
     }
-    return;
-  }
-  if (live.profile.role === 'customer') {
+  } else if (live.profile.role === 'admin') {
+    persistActiveVenueBooking(null);
+    await loadAdminData();
+  } else if (live.profile.role === 'customer') {
     await loadMyOrders();
   }
+  hydrateLocalDb();
 }
 
 async function refreshOrderData(storeId = null) {
@@ -537,10 +986,13 @@ async function refreshOrderData(storeId = null) {
   if (!live.profile) return;
   if (live.profile.role === 'owner') {
     const target = storeId || live.profile.store?.id;
-    if (target) await loadStoreOrders(target);
-    return;
+    if (target) await loadOwnerData(target);
+  } else if (live.profile.role === 'admin') {
+    await loadAdminData();
+  } else if (live.profile.role === 'customer') {
+    await loadMyOrders();
   }
-  if (live.profile.role === 'customer') await loadMyOrders();
+  hydrateLocalDb();
 }
 
 async function refreshLiveStoreById(storeId) {
@@ -572,6 +1024,7 @@ async function refreshLiveStoreById(storeId) {
       reviews: detail.reviews || [],
       tables,
     });
+    hydrateLocalDb();
   } catch (err) {
     console.warn('[live] gagal menyegarkan detail toko', base.slug, err);
   }
@@ -685,6 +1138,8 @@ export async function liveSaveStorePaymentSettings(storeId, input) {
       store: { ...live.profile.store, metode_bayar_aktif: input.metodeAktif },
     };
   }
+  hydrateLocalDb();
+  notifyState();
   return getLivePaymentInfo(storeId);
 }
 
@@ -702,6 +1157,225 @@ export async function liveMarkAllNotificationsRead() {
   live.notifications = live.notifications.map((n) =>
     n.user_id === live.profile.id ? { ...n, sudah_dibaca: true } : n
   );
+}
+
+// ==========================================================================
+// GETTER SINKRON (dipakai view)
+// ==========================================================================
+
+export function getLiveOwnerProducts(storeId) {
+  return live.ownerProductsByStore.get(storeId) || [];
+}
+
+export function getLiveExpenses(storeId) {
+  return live.expensesByStore.get(storeId) || [];
+}
+
+export function getLiveReport(storeId, options = {}) {
+  return live.reportsByKey.get(reportCacheKey(storeId, options)) || emptyReport();
+}
+
+export function getLiveProductAvgVolume(storeId, productId) {
+  const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
+  const orders = live.storeOrdersByStore.get(storeId) || [];
+  let qty = 0;
+  for (const order of orders) {
+    if (order.status_pesanan !== 'completed' || order.status_bayar !== 'paid') continue;
+    if (new Date(order.created_at).getTime() < cutoff) continue;
+    for (const item of order.items || []) {
+      if (item.product_id === productId) qty += Number(item.qty) || 0;
+    }
+  }
+  return Math.max(1, Math.round(qty / 30));
+}
+
+export function getLiveAdminStores() {
+  return live.adminStores;
+}
+
+export function getLiveAdminProfiles() {
+  return live.adminProfiles;
+}
+
+export function getLiveAdminReviews() {
+  return live.adminReviews;
+}
+
+export function getLivePaymentTimeoutMinutes() {
+  return live.paymentTimeoutMinutes;
+}
+
+// ==========================================================================
+// AKSI PEMILIK (async)
+// ==========================================================================
+
+export async function liveEnsureReport(storeId, options = {}) {
+  const report = await loadReport(storeId, options, true);
+  hydrateLocalDb();
+  return report;
+}
+
+export async function liveRefreshOwnerData(storeId) {
+  await loadOwnerData(storeId);
+  hydrateLocalDb();
+  notifyState();
+}
+
+export async function liveSetStorePin(storeId, pin) {
+  await live.api.setStorePin(storeId, pin);
+}
+
+export async function liveVerifyStorePin(storeId, pin) {
+  const ok = await live.api.verifyStorePin(storeId, pin);
+  const state = getState();
+  if (ok) {
+    state.session.posUnlockedStoreId = storeId;
+    persistSession();
+  }
+  return Boolean(ok);
+}
+
+export async function liveLockPosWithOwnerPassword(password) {
+  if (!live.profile || live.profile.role !== 'owner') {
+    throw new Error('Sesi pemilik tidak valid.');
+  }
+  const email = live.api.waToInternalEmail(live.profile.no_wa);
+  const { error } = await live.supabase.auth.signInWithPassword({ email, password });
+  if (error) throw new Error('Kata sandi pemilik salah.');
+
+  const state = getState();
+  state.session.posUnlockedStoreId = null;
+  persistSession();
+  return true;
+}
+
+export async function liveSaveProduct(storeId, product) {
+  const payload = { ...product };
+  if (isDataUrl(payload.foto_url)) {
+    payload.foto_url = await uploadStoreImage(storeId, 'products', payload.foto_url, 'menu');
+  }
+  const saved = await live.api.saveProductWithCost(storeId, payload, payload.hpp);
+  await loadOwnerProducts(storeId);
+  hydrateLocalDb();
+  notifyState();
+  return getLiveOwnerProducts(storeId).find((p) => p.id === saved.id) || { ...saved, hpp: product.hpp };
+}
+
+export async function liveCreatePosOrder(input) {
+  const storeId = input.storeId;
+  const tables = live.tablesByStore.get(storeId) || [];
+  const table = input.tableNomor
+    ? tables.find((t) => Number(t.nomor) === Number(input.tableNomor))
+    : null;
+
+  const items = (input.items || []).map((item) => ({
+    product_id: item.productId,
+    qty: Number(item.qty) || 0,
+  }));
+
+  const result = await live.api.createPosOrder({
+    storeId,
+    items,
+    modeLayanan: input.modeLayanan,
+    metodeBayar: input.metodeBayar,
+    uangDiterima:
+      input.uangDiterima === '' || input.uangDiterima === null || input.uangDiterima === undefined
+        ? null
+        : Number(input.uangDiterima),
+    tableId: table?.id || null,
+    namaPelanggan: input.namaPelanggan,
+    catatan: input.catatan || null,
+  });
+
+  await loadOwnerData(storeId);
+  hydrateLocalDb();
+  notifyState();
+
+  const products = getLiveOwnerProducts(storeId);
+  const orderItems = (input.items || []).map((item) => {
+    const prod = products.find((p) => p.id === item.productId);
+    return {
+      product_id: item.productId,
+      nama_snapshot: item.nama || prod?.nama || 'Menu',
+      harga_snapshot: Number(item.harga ?? prod?.harga ?? 0),
+      hpp_snapshot: Number(prod?.hpp ?? 0),
+      qty: Number(item.qty) || 0,
+    };
+  });
+
+  return {
+    id: result.order_id,
+    kode: result.kode,
+    store_id: storeId,
+    sumber: 'pos',
+    mode_layanan: input.modeLayanan,
+    nama_pelanggan: input.namaPelanggan,
+    status_pesanan: 'completed',
+    status_bayar: 'paid',
+    total: Number(result.total) || 0,
+    created_at: new Date().toISOString(),
+    items: orderItems,
+    payment: {
+      metode: input.metodeBayar,
+      nominal: Number(result.total) || 0,
+      uang_diterima: result.uang_diterima === null ? null : Number(result.uang_diterima),
+      kembalian: result.kembalian === null ? null : Number(result.kembalian),
+      status: 'paid',
+      paid_at: new Date().toISOString(),
+    },
+    nomor_antrean: null,
+    table_nomor: input.tableNomor || null,
+    quick_messages: [],
+  };
+}
+
+export async function liveCreateExpense(storeId, { nama, nominal, tanggal }) {
+  const created = await live.api.createExpense(storeId, { nama, nominal, tanggal });
+  await loadOwnerExpenses(storeId);
+  await Promise.all(
+    ['today', '7d', '30d'].map((period) => loadReport(storeId, { period, source: 'all' }, true))
+  );
+  hydrateLocalDb();
+  notifyState();
+  return created;
+}
+
+// ==========================================================================
+// AKSI ADMIN (async)
+// ==========================================================================
+
+export async function liveAdminVerifyStore(storeId, decision, alasan = '') {
+  const store = await live.api.adminVerifyStore(storeId, decision, alasan);
+  await Promise.all([loadAdminData(), loadMarketplaceData()]);
+  hydrateLocalDb();
+  notifyState();
+  return store;
+}
+
+export async function liveAdminToggleReview(reviewId) {
+  const review = await live.api.adminToggleReview(reviewId);
+  await Promise.all([loadAdminData(), refreshLiveStoreById(review.store_id)]);
+  hydrateLocalDb();
+  notifyState();
+  return review;
+}
+
+export async function liveAdminSaveVenue(venueInput) {
+  const venue = await live.api.adminSaveVenue(venueInput);
+  await Promise.all([loadMarketplaceData(), loadAdminData()]);
+  hydrateLocalDb();
+  notifyState();
+  return venue;
+}
+
+export async function liveRunExpiry() {
+  const count = await maybeExpirePayments(true);
+  hydrateLocalDb();
+  return count;
+}
+
+export async function liveRegisterPushToken(token, platform = 'web') {
+  return live.api.registerPushToken(token, platform);
 }
 
 function findOrder(orderId) {

@@ -124,7 +124,7 @@ export async function saveProductWithCost(storeId, product, hpp) {
     harga: Number(product.harga),
     stok: Number(product.stok),
     ambang_stok: Number(product.ambang_stok ?? 5),
-    foto_url: product.foto_url,
+    foto_url: (product.foto_url || '').trim() || 'dish-showcase.svg',
     aktif: product.aktif ?? true,
   };
 

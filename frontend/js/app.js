@@ -8,7 +8,6 @@ import {
   addToast,
   getState,
   notifyState,
-  persistDb,
   resetDemoDatabase,
   subscribe,
 } from './state.js';
@@ -32,6 +31,7 @@ import {
   getStoreReport,
   lockPosModeWithOwnerPassword,
   markAllNotificationsRead,
+  prepareStoreReport,
   registerOrUpdateOwnerStore,
   rejectPaymentProof,
   replaceCartWithStoreItem,
@@ -43,12 +43,14 @@ import {
   signOut,
   signUpAccount,
   submitReview,
+  sweepExpiredPayments,
   updateCartQty,
   updateOrderStatus,
   uploadPaymentProof,
   verifyStorePin,
 } from './apiAdapter.js';
 import { bootstrapLive } from './liveBackend.js';
+import { registerPushNotifications } from './push.js';
 import {
   PAYMENT_METHOD_LABELS,
   buildWhatsAppLink,
@@ -488,7 +490,7 @@ function bindEvents() {
   });
 
   document.addEventListener('input', (e) => {
-    handleInputChange(e.target);
+    handleInputChange(e.target).catch((err) => addToast(err.message || 'Gagal memuat data.', 'err'));
   });
 
   document.addEventListener('change', (e) => {
@@ -779,11 +781,9 @@ async function handleActionClick(el, event) {
       return;
     }
     if (action === 'enable-push') {
-      state.pushEnabled = true;
-      if ('Notification' in window && Notification.permission === 'default') {
-        Notification.requestPermission().catch(() => {});
-      }
-      addToast('Notifikasi status pesanan diaktifkan.', 'ok');
+      const result = await registerPushNotifications();
+      state.pushEnabled = result.ok;
+      addToast(result.message || (result.ok ? 'Notifikasi diaktifkan.' : 'Gagal mengaktifkan notifikasi.'), result.ok ? 'ok' : 'err');
       renderApp();
       return;
     }
@@ -816,6 +816,12 @@ async function handleActionClick(el, event) {
     }
     if (action === 'dash-period') {
       reportFilterDraft.period = el.dataset.period;
+      const profile = getCurrentProfile();
+      if (profile?.store) {
+        await prepareStoreReport(profile.store.id, {
+          period: reportFilterDraft.period === 'custom' ? '7d' : reportFilterDraft.period,
+        });
+      }
       renderApp();
       return;
     }
@@ -925,11 +931,19 @@ async function handleActionClick(el, event) {
     // Reports & Simulation
     if (action === 'rep-period') {
       reportFilterDraft.period = el.dataset.val;
+      const profile = getCurrentProfile();
+      if (profile?.store) {
+        await prepareStoreReport(profile.store.id, reportFilterDraft);
+      }
       renderApp();
       return;
     }
     if (action === 'rep-source') {
       reportFilterDraft.source = el.dataset.val;
+      const profile = getCurrentProfile();
+      if (profile?.store) {
+        await prepareStoreReport(profile.store.id, reportFilterDraft);
+      }
       renderApp();
       return;
     }
@@ -1053,7 +1067,7 @@ async function handleActionClick(el, event) {
     if (action === 'pos-submit') {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
-      const ord = createPosOrder({
+      const ord = await createPosOrder({
         storeId: profile.store.id,
         items: state.posCart.items,
         modeLayanan: state.posCart.modeLayanan,
@@ -1085,14 +1099,14 @@ async function handleActionClick(el, event) {
     if (action === 'admin-verify') {
       const form = document.getElementById('admin-verify-form');
       const alasan = form?.querySelector('[name="alasan"]')?.value || '';
-      const st = adminVerifyStore(el.dataset.storeId, el.dataset.decision, alasan);
+      const st = await adminVerifyStore(el.dataset.storeId, el.dataset.decision, alasan);
       addToast(`Toko ${st.nama} -> ${st.status_verifikasi}`, 'ok');
       state.adminSelectedStoreId = null;
       renderApp();
       return;
     }
     if (action === 'admin-toggle-review') {
-      const rev = adminToggleReviewVisibility(el.dataset.reviewId);
+      const rev = await adminToggleReviewVisibility(el.dataset.reviewId);
       addToast(rev.disembunyikan ? 'Ulasan disembunyikan dari publik.' : 'Ulasan ditampilkan kembali.', 'ok');
       renderApp();
       return;
@@ -1137,7 +1151,7 @@ function syncSetupField(target) {
   }
 }
 
-function handleInputChange(target) {
+async function handleInputChange(target) {
   const action = target.dataset.action;
   const state = getState();
 
@@ -1250,11 +1264,14 @@ async function handleFileOrSelectChange(target) {
       return;
     }
     if (action === 'owner-prod-toggle') {
+      const profile = getCurrentProfile();
       const prod = state.db.products.find((p) => p.id === target.dataset.productId);
-      if (prod) {
-        prod.aktif = target.checked;
-        persistDb();
-        addToast(`${prod.nama} ${prod.aktif ? 'ditampilkan' : 'disembunyikan'} di toko & POS.`);
+      if (prod && profile?.store) {
+        const saved = await saveProductWithCost(profile.store.id, {
+          ...prod,
+          aktif: target.checked,
+        });
+        addToast(`${saved.nama} ${saved.aktif ? 'ditampilkan' : 'disembunyikan'} di toko & POS.`);
         renderApp();
       }
       return;
@@ -1277,11 +1294,19 @@ async function handleFileOrSelectChange(target) {
     }
     if (action === 'rep-date-start') {
       reportFilterDraft.customStart = target.value;
+      const profile = getCurrentProfile();
+      if (profile?.store && reportFilterDraft.customEnd) {
+        await prepareStoreReport(profile.store.id, reportFilterDraft);
+      }
       renderApp();
       return;
     }
     if (action === 'rep-date-end') {
       reportFilterDraft.customEnd = target.value;
+      const profile = getCurrentProfile();
+      if (profile?.store && reportFilterDraft.customStart) {
+        await prepareStoreReport(profile.store.id, reportFilterDraft);
+      }
       renderApp();
       return;
     }
@@ -1395,7 +1420,7 @@ async function handleFormSubmit(e) {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       const fd = new FormData(form);
-      const saved = saveProductWithCost(profile.store.id, {
+      const saved = await saveProductWithCost(profile.store.id, {
         id: productFormDraft.id,
         nama: String(fd.get('nama') || ''),
         kategori: String(fd.get('kategori') || ''),
@@ -1471,7 +1496,7 @@ async function handleFormSubmit(e) {
 
       const pinVal = String(fd.get('pin') || '').trim();
       if (pinVal) {
-        setStorePin(updatedStore.id, pinVal);
+        await setStorePin(updatedStore.id, pinVal);
       }
 
       addToast('Semua pengaturan toko & pembayaran berhasil disimpan!', 'ok');
@@ -1483,7 +1508,7 @@ async function handleFormSubmit(e) {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       const fd = new FormData(form);
-      createExpense(profile.store.id, {
+      await createExpense(profile.store.id, {
         nama: String(fd.get('nama') || ''),
         nominal: Number(fd.get('nominal')),
         tanggal: String(fd.get('tanggal') || ''),
@@ -1526,7 +1551,7 @@ async function handleFormSubmit(e) {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       const fd = new FormData(form);
-      const ok = verifyStorePin(profile.store.id, String(fd.get('pin') || ''));
+      const ok = await verifyStorePin(profile.store.id, String(fd.get('pin') || ''));
       if (!ok) throw new Error('PIN Mode Kasir salah. (Demo PIN: 1234)');
       closeModal();
       addToast('Mode Kasir dibuka.', 'ok');
@@ -1536,7 +1561,7 @@ async function handleFormSubmit(e) {
 
     if (form.id === 'pos-exit-form') {
       const fd = new FormData(form);
-      lockPosModeWithOwnerPassword(String(fd.get('password') || ''));
+      await lockPosModeWithOwnerPassword(String(fd.get('password') || ''));
       closeModal();
       addToast('Kembali ke Dashboard Merchant.', 'ok');
       navigate('/owner/dashboard');
@@ -1545,7 +1570,7 @@ async function handleFormSubmit(e) {
 
     if (form.id === 'admin-venue-form') {
       const fd = new FormData(form);
-      const venue = adminSaveVenue({
+      const venue = await adminSaveVenue({
         id: adminVenueDraft.id,
         nama: String(fd.get('nama') || ''),
         alamat: String(fd.get('alamat') || ''),
@@ -1620,6 +1645,11 @@ async function init() {
   bindEvents();
   renderApp();
   startHeroMotionLoop();
+
+  // Bersihkan pembayaran digital yang melewati tenggat tanpa menunggu reload.
+  setInterval(() => {
+    sweepExpiredPayments().catch(() => {});
+  }, 5 * 60 * 1000);
 }
 
 init();

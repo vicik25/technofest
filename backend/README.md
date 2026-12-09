@@ -18,7 +18,9 @@ backend/
 │   ├── 12_review_fixes.sql      perbaikan view ulasan & upload logo awal
 │   ├── 13_seed_payment.sql      data dummy pembayaran
 │   ├── 14_security_hardening.sql perbaikan keamanan guard trigger & webhook
-│   └── 15_owner_upgrade.sql     naikkan akun menjadi pemilik sebelum setup toko
+│   ├── 15_owner_upgrade.sql     naikkan akun menjadi pemilik sebelum setup toko
+│   └── 16_admin_ops_payment_timeout_push.sql admin, tenggat bayar, antrean FCM
+├── supabase/functions/send-fcm/ Edge Function pengirim push FCM
 ├── api.js                       pintu masuk tunggal untuk frontend
 ├── api/                         modul klien per area tanggung jawab
 │   ├── helpers.js               utilitas murni (nomor WA, jam buka)
@@ -29,7 +31,8 @@ backend/
 │   ├── owner.js                 PIN, produk + HPP, POS, papan pesanan, pesan cepat
 │   ├── media.js                 unggah gambar publik
 │   ├── reports.js               laporan dan biaya
-│   └── notifications.js         notifikasi dan Realtime
+│   ├── notifications.js         notifikasi dan Realtime
+│   └── admin.js                 verifikasi toko, moderasi, foodcourt
 ├── supabaseClient.js
 ├── config.example.js
 └── tests/                       uji SQL + uji JS dengan Supabase tiruan
@@ -39,7 +42,7 @@ backend/
 
 1. Buat proyek Supabase. Di **Authentication → Providers → Email**, matikan
    **Confirm email** (login memakai email semu `62xxx@lapakkita.app` tanpa OTP).
-2. Buka SQL Editor, jalankan `01` sampai `15` **berurutan**.
+2. Buka SQL Editor, jalankan `01` sampai `16` **berurutan**.
 3. Salin `config.example.js` menjadi `config.js`, lalu isi `url` dan `anonKey`.
    File `config.js` sudah diabaikan Git.
 4. Akun dummy: sandi `password123`, PIN kasir `1234`.
@@ -58,9 +61,40 @@ python -m http.server 8000
 # buka http://localhost:8000/frontend/
 ```
 
-Tahap live saat ini: auth (login/logout/sesi/profil/daftar) dan marketplace
-(foodcourt, toko, produk, ulasan, meja). Pesanan, pembayaran, POS, laporan, dan
-admin masih memakai data demo.
+Tahap live saat ini: auth, marketplace, pesanan, pembayaran/bukti bayar, POS,
+dashboard pemilik, laporan/biaya, notifikasi, dan modul admin sudah memakai
+Supabase. Data demo hanya dipakai bila `backend/config.js` tidak ada atau
+koneksi Supabase gagal.
+
+> **Migrasi 16 wajib dijalankan setelah migrasi 15.** Sebelum itu, aksi admin
+> (verifikasi toko, moderasi ulasan, foodcourt), pengingat tenggat bayar, dan
+> antrean FCM belum tersedia; UI akan menampilkan pesan agar migrasi dijalankan.
+> Kolom `orders.payment_due_at` baru ada setelah migrasi ini, jadi banner tenggat
+> pembayaran juga baru muncul sesudahnya.
+
+## Batas waktu pembayaran
+
+Pembayaran digital (QRIS/transfer) otomatis kedaluwarsa **60 menit** setelah
+checkout. Ubah lewat tabel `platform_settings`:
+
+```sql
+UPDATE public.platform_settings
+SET value = '45'::jsonb
+WHERE key = 'payment_timeout_minutes';
+```
+
+Fungsi `expire_unpaid_orders()` membatalkan pesanan, mengembalikan stok,
+melepas meja, dan mengirim notifikasi. Jalankan otomatis lewat pg_cron (dibuat
+oleh migrasi 16 bila `pg_cron` aktif) atau panggil dari frontend/cron.
+
+## Push notification FCM
+
+1. Jalankan migrasi `16` (membuat `push_queue` dan trigger).
+2. Isi `frontend/js/firebaseConfig.js`.
+3. Deploy Edge Function `send-fcm` — petunjuk lengkap di
+   `supabase/functions/send-fcm/README.md`.
+4. Tanpa konfigurasi Firebase, tombol notifikasi tetap memakai Notification API
+   browser dan riwayat Realtime.
 
 ## Perbaikan keamanan (migrasi 14)
 
@@ -93,5 +127,7 @@ alur utama sekali dari frontend.
 
 - Nomor antrean hanya untuk pesanan online; pesanan POS tidak diberi nomor.
 - Bukti bayar disimpan sebagai path di bucket privat, dibaca lewat signed URL.
-- Edge Function FCM belum dibuat; isi notifikasi sudah dicatat database.
-- Batas waktu pembayaran otomatis belum diputuskan.
+- Push FCM memakai Edge Function `send-fcm` + antrean `push_queue`; notifikasi
+  dalam aplikasi tetap dicatat di database.
+- Batas waktu pembayaran digital default 60 menit (dapat diubah di
+  `platform_settings`).
