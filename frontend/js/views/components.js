@@ -277,10 +277,10 @@ export function renderVenueCard(venue) {
       <div class="stack-sm" style="gap:5px;min-width:0;flex:1;">
         <div class="row-between" style="gap:8px;">
           <h3 style="font-size:1.05rem;color:var(--ink);">${escapeHtml(venue.nama)}</h3>
-          <span class="badge badge-warn">Meja bersama</span>
+          <span class="badge badge-warn">Foodcourt</span>
         </div>
         <div class="text-muted" style="font-size:0.875rem;">
-          ${escapeHtml(venue.area)} &bull; ${venue.storeCount ?? 0} kedai &bull; ${venue.tableCount ?? 0} meja
+          ${escapeHtml(venue.area)} &bull; ${venue.storeCount ?? 0} kedai
         </div>
       </div>
     </article>

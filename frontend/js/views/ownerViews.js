@@ -57,6 +57,9 @@ export const setupDraft = {
   foto_url: '',
   mode_toko: 'public',
   venue_id: '',
+  pakai_nomor_meja: false,
+  table_count: 8,
+  durasi_meja_menit: 90,
 };
 
 export const productFormDraft = {
@@ -375,6 +378,35 @@ export function renderOwnerSetupPage() {
               </select>
             </div>
           </div>
+
+          ${
+            setupDraft.venue_id
+              ? `<div class="notice-banner is-cobalt">Pengaturan nomor meja hanya tersedia untuk kedai di luar foodcourt.</div>`
+              : `
+                <div class="paper-well stack-sm">
+                  <label class="checkbox-row">
+                    <input type="checkbox" name="pakai_nomor_meja" data-action="setup-field" ${setupDraft.pakai_nomor_meja ? 'checked' : ''} />
+                    <span><strong>Pakai nomor meja</strong> (opsional — jika tidak, pelanggan cukup mengisi nama)</span>
+                  </label>
+                  ${
+                    setupDraft.pakai_nomor_meja
+                      ? `
+                        <div class="row-wrap">
+                          <div class="field" style="flex:1;min-width:150px;">
+                            <label class="field-label" for="setup-tbl-cnt">Jumlah meja</label>
+                            <input id="setup-tbl-cnt" name="table_count" type="number" min="1" max="40" class="input" value="${Number(setupDraft.table_count) || 8}" data-action="setup-field" required />
+                          </div>
+                          <div class="field" style="flex:1;min-width:150px;">
+                            <label class="field-label" for="setup-tbl-dur">Lama pemakaian (menit)</label>
+                            <input id="setup-tbl-dur" name="durasi_meja_menit" type="number" min="15" max="240" class="input" value="${Number(setupDraft.durasi_meja_menit) || 90}" data-action="setup-field" required />
+                          </div>
+                        </div>
+                      `
+                      : ''
+                  }
+                </div>
+              `
+          }
 
           <button type="submit" class="btn btn-lg btn-primary btn-block">
             ${setupDraft.mode_toko === 'private' ? 'Simpan & Aktifkan Private POS' : 'Simpan & Kirim ke Admin'}
@@ -1044,20 +1076,20 @@ export function renderOwnerSettings() {
             <h2 style="font-size:1.1rem;">Meja &amp; PIN Mode Kasir</h2>
             ${
               store.venue_id
-                ? `<div class="notice-banner is-cobalt">Kedai berada di foodcourt. Meja bersama dikelola oleh admin foodcourt.</div>`
+                ? `<div class="notice-banner is-cobalt">Kedai berada di foodcourt. Pengaturan nomor meja hanya tersedia untuk kedai di luar foodcourt.</div>`
                 : `
                   <label class="checkbox-row">
-                    <input type="checkbox" name="pakai_nomor_meja" ${store.pakai_nomor_meja ? 'checked' : ''} />
+                    <input type="checkbox" name="pakai_nomor_meja" data-action="settings-toggle-table" ${store.pakai_nomor_meja ? 'checked' : ''} />
                     <span><strong>Pakai nomor meja</strong> (jika mati, pelanggan cukup mengisi nama)</span>
                   </label>
                   <div class="row-wrap">
                     <div class="field" style="flex:1;">
                       <label class="field-label" for="set-tbl-cnt">Jumlah meja</label>
-                      <input id="set-tbl-cnt" name="table_count" type="number" min="1" max="40" class="input" value="${tables.length || 8}" />
+                      <input id="set-tbl-cnt" name="table_count" type="number" min="1" max="40" class="input" value="${tables.length || 8}" ${store.pakai_nomor_meja ? '' : 'disabled'} />
                     </div>
                     <div class="field" style="flex:1;">
                       <label class="field-label" for="set-tbl-dur">Lama pemakaian (menit)</label>
-                      <input id="set-tbl-dur" name="durasi_meja_menit" type="number" min="15" max="240" class="input" value="${store.durasi_meja_menit || 90}" />
+                      <input id="set-tbl-dur" name="durasi_meja_menit" type="number" min="15" max="240" class="input" value="${store.durasi_meja_menit || 90}" ${store.pakai_nomor_meja ? '' : 'disabled'} />
                     </div>
                   </div>
                 `

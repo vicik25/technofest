@@ -134,7 +134,7 @@ export function renderLandingPage() {
               Temukan <span class="hero-red-highlight">kuliner lokal</span> &amp; kelola kasir UMKM.
             </h1>
             <p class="hero-red-sub">
-              Jelajahi kedai dan pujasera tanpa akun. Pesan dine-in meja bersama, take away, atau pre-order, sekaligus kasir POS, laporan laba HPP real-time, dan simulasi bisnis.
+              Jelajahi kedai dan pujasera tanpa akun. Pesan dine-in, take away, atau pre-order, sekaligus kasir POS, laporan laba HPP real-time, dan simulasi bisnis.
             </p>
             <div class="row-wrap">
               <a href="#/kedai" class="btn btn-lg btn-yellow">
@@ -145,7 +145,7 @@ export function renderLandingPage() {
               </a>
             </div>
             <div class="mono-code" style="font-size:0.8rem;color:#FFE2DF;">
-              ${totalStores} Kedai Public Terverifikasi &bull; ${venues.length} Foodcourt Meja Bersama &bull; Tanpa Kurir
+              ${totalStores} Kedai Public Terverifikasi &bull; ${venues.length} Foodcourt &bull; Tanpa Kurir
             </div>
           </div>
 
@@ -197,8 +197,8 @@ export function renderLandingPage() {
                     <span class="badge badge-warn" style="padding:1px 6px;font-size:0.62rem;">TANPA AKUN</span>
                   </div>
                   <div class="level-pill-row is-pink">
-                    <span>02. Meja Bersama</span>
-                    <span style="font-size:0.7rem;">Meja 4 ✓</span>
+                    <span>02. Pilih Layanan</span>
+                    <span style="font-size:0.7rem;">Dine-in ✓</span>
                   </div>
                   <div class="level-pill-row is-mint">
                     <span>03. QRIS / Tunai</span>
@@ -247,7 +247,7 @@ export function renderLandingPage() {
             <span>Jajanan &amp; Kue</span>
           </button>
           <a href="#/venue/foodcourt-pesisir-plaza" class="hero-band-link">
-            <span>Foodcourt Bersama</span>
+            <span>Foodcourt</span>
           </a>
         </div>
       </div>
@@ -269,8 +269,8 @@ export function renderLandingPage() {
 
         <div class="stack-md" style="padding-top:10px;">
           <div>
-            <h3 class="font-display" style="font-size:1.2rem;">Foodcourt dengan Meja Bersama</h3>
-            <p class="text-muted" style="font-size:0.9rem;">Daftar sekali, pesan dari beberapa kedai, semua terhubung ke meja yang sama.</p>
+            <h3 class="font-display" style="font-size:1.2rem;">Foodcourt &amp; Pujasera</h3>
+            <p class="text-muted" style="font-size:0.9rem;">Jelajahi kedai kuliner lokal yang tergabung dalam kawasan foodcourt.</p>
           </div>
           <div class="foodcourt-grid">${venueCards}</div>
         </div>
@@ -365,11 +365,11 @@ export function renderMarketplacePage() {
             <div>
               <div class="manga-chapter-kicker">
                 <span class="manga-chapter-num">PUJASERA</span>
-                <span>Meja Bersama</span>
+                <span>Kawasan Kuliner</span>
               </div>
               <h2 class="font-display" style="font-size:var(--text-section);">Foodcourt</h2>
             </div>
-            <span class="text-muted" style="font-size:0.875rem;">Checkout terpisah per kedai di meja yang sama</span>
+            <span class="text-muted" style="font-size:0.875rem;">Jelajahi kedai dalam satu area pujasera</span>
           </div>
           <div class="foodcourt-grid">
             ${venues.map((v) => renderVenueCard(v)).join('')}
@@ -484,13 +484,8 @@ export function renderVenuePage(slug, activeCat = 'all') {
     );
   }
 
-  const { venue, stores, sharedTables } = detail;
+  const { venue, stores } = detail;
   const filteredStores = activeCat === 'all' ? stores : stores.filter((s) => s.kategori === activeCat);
-  const state = getState();
-  const activeBooking =
-    state.activeVenueBooking && state.activeVenueBooking.venueId === venue.id
-      ? state.activeVenueBooking
-      : null;
 
   const html = `
     <div class="container page-section stack-xl">
@@ -501,7 +496,7 @@ export function renderVenuePage(slug, activeCat = 'all') {
               ? `<img src="${escapeHtml(venue.foto_url)}" alt="${escapeHtml(venue.nama)}" />`
               : `<div class="stack-sm" style="align-items:center;text-align:center;">
                   <span class="badge badge-warn">Foodcourt / Pujasera</span>
-                  <strong class="mono-code" style="font-size:0.86rem;">${sharedTables.length} Meja Bersama Aktif</strong>
+                  <strong class="mono-code" style="font-size:0.86rem;">${stores.length} Kedai Terdaftar</strong>
                 </div>`
           }
         </div>
@@ -519,21 +514,6 @@ export function renderVenuePage(slug, activeCat = 'all') {
             <a href="${escapeHtml(venue.maps_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
               ${ICONS.mapPin} <span>Petunjuk arah (Maps)</span>
             </a>
-          </div>
-
-          <div class="notice-banner is-cobalt">
-            ${ICONS.dineIn}
-            <div style="flex:1;">
-              <strong>Kamu memesan di meja bersama (${sharedTables.length} meja tersedia untuk semua kedai)</strong>
-              <p style="font-size:0.88rem;margin-top:3px;">
-                Daftar sekali lalu pesan dari beberapa kedai di sini. Tiap kedai memiliki checkout terpisah, namun tetap terhubung ke nomor meja yang sama.
-              </p>
-              ${
-                activeBooking
-                  ? `<p style="font-size:0.86rem;margin-top:6px;"><strong>Meja aktifmu saat ini: Meja ${activeBooking.tableNomor}</strong> (dapat langsung dipakai untuk pesan tambahan dari kedai lain di foodcourt ini).</p>`
-                  : ''
-              }
-            </div>
           </div>
         </div>
       </div>
@@ -643,7 +623,7 @@ export function renderStoreDetailPage(slug, { tab = 'menu', menuCat = 'all' } = 
               <strong>Aturan Dine-in:</strong>
               ${
                 store.venue
-                  ? `Menggunakan meja bersama di ${escapeHtml(store.venue.nama)} (${tables.length} meja, durasi ${store.venue.durasi_meja_menit || 90} menit).`
+                  ? `Berlokasi di ${escapeHtml(store.venue.nama)} — pemesanan dine-in tanpa nomor meja, dipanggil atas nama pemesan.`
                   : store.pakai_nomor_meja
                   ? `Memilih dari ${tables.length} nomor meja toko (durasi pemakaian ${store.durasi_meja_menit} menit).`
                   : `Tanpa nomor meja — cukup isi nama dan pelayan memanggil saat pesanan siap.`
@@ -738,7 +718,7 @@ export function renderStoreDetailPage(slug, { tab = 'menu', menuCat = 'all' } = 
                 ${
                   store.venue
                     ? `<a href="#/venue/${escapeHtml(store.venue.slug)}" class="text-cobalt" style="font-size:0.88rem;font-weight:700;">
-                        Berlokasi di ${escapeHtml(store.venue.nama)} (Meja Bersama) &rarr;
+                        Berlokasi di ${escapeHtml(store.venue.nama)} &rarr;
                       </a>`
                     : ''
                 }
@@ -883,7 +863,7 @@ export function renderAuthPage({ mode = 'login', defaultRole = 'customer', redir
               <span class="badge badge-warn" style="font-size:1rem;padding:4px 10px;margin-top:6px;">dekat kamu!</span>
             </h1>
             <p style="color:#FFF1F0;font-size:0.98rem;line-height:1.6;">
-              Daftar sekali dengan nama dan nomor WhatsApp tanpa OTP. Pesan di berbagai kedai, pilih meja bersama, atau kelola toko UMKM milikmu sendiri.
+              Daftar sekali dengan nama dan nomor WhatsApp tanpa OTP. Pesan di berbagai kedai, nikmati layanan dine-in atau take away, atau kelola toko UMKM milikmu sendiri.
             </p>
           </div>
 
@@ -1080,7 +1060,7 @@ export function renderAccountPage() {
           <div class="stack-sm">
             <span class="badge badge-warn" style="align-self:flex-start;">ADMIN PANEL</span>
             <h3 class="font-display" style="font-size:1.18rem;">Verifikasi &amp; Pujasera</h3>
-            <p class="text-muted" style="font-size:0.86rem;">Tinjau pendaftaran toko baru, moderasi ulasan pelanggan, dan kelola daftar foodcourt meja bersama.</p>
+            <p class="text-muted" style="font-size:0.86rem;">Tinjau pendaftaran toko baru, moderasi ulasan pelanggan, dan kelola daftar foodcourt.</p>
           </div>
           <a href="#/admin/stores" class="btn btn-primary btn-block">${ICONS.shield} Buka Admin Platform</a>
         </div>
@@ -1106,7 +1086,7 @@ export function renderAccountPage() {
           <div class="stack-sm">
             <span class="badge badge-ok" style="align-self:flex-start;">PENEMUAN KULINER</span>
             <h3 class="font-display" style="font-size:1.18rem;">${cartCount > 0 ? `Keranjang: ${cartCount} Item` : 'Jelajah Kedai &amp; Pujasera'}</h3>
-            <p class="text-muted" style="font-size:0.86rem;">${cartCount > 0 ? `Ada menu dari ${escapeHtml(state.cart.storeName)} menunggumu di checkout.` : 'Temukan makanan berat, kopi, jajanan, dan meja bersama di pujasera sekitar.'}</p>
+            <p class="text-muted" style="font-size:0.86rem;">${cartCount > 0 ? `Ada menu dari ${escapeHtml(state.cart.storeName)} menunggumu di checkout.` : 'Temukan makanan berat, kopi, jajanan, dan kedai pujasera di sekitar.'}</p>
           </div>
           <a href="${cartCount > 0 ? '#/checkout' : '#/kedai'}" class="btn btn-yellow btn-block">
             ${cartCount > 0 ? `${ICONS.cart} Lanjut Checkout` : `${ICONS.store} Jelajahi Kedai`}

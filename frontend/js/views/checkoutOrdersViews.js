@@ -121,21 +121,14 @@ export function renderCheckoutPage() {
     checkoutDraft.catatan = '';
   }
 
-  const usesTables = Boolean(store.venue_id || store.pakai_nomor_meja);
+  const usesTables = Boolean(!store.venue_id && store.pakai_nomor_meja);
   const checkTimeIso =
     checkoutDraft.modeLayanan === 'dine_in' && checkoutDraft.posisi === 'coming'
       ? buildTimeIsoFromToday(checkoutDraft.arrivalTime)
       : new Date().toISOString();
 
   const tables = usesTables ? getAvailableTables(store.id, checkTimeIso) : [];
-  const activeVenueBooking =
-    store.venue_id && state.activeVenueBooking && state.activeVenueBooking.venueId === store.venue_id
-      ? state.activeVenueBooking
-      : null;
-
-  if (activeVenueBooking && !checkoutDraft.selectedTableId && !checkoutDraft.reuseBookingId) {
-    checkoutDraft.reuseBookingId = activeVenueBooking.bookingId;
-  }
+  checkoutDraft.reuseBookingId = null;
 
   const selectedTableObj = tables.find((t) => t.table_id === checkoutDraft.selectedTableId);
   const total = state.cart.items.reduce((sum, i) => sum + i.harga * i.qty, 0);
@@ -145,7 +138,7 @@ export function renderCheckoutPage() {
     if (!usesTables) {
       serviceDetailsHtml = `
         <div class="paper-well stack-sm" style="gap:4px;">
-          <strong>Kedai tanpa nomor meja</strong>
+          <strong>${store.venue_id ? 'Dine-in tanpa nomor meja' : 'Kedai tanpa nomor meja'}</strong>
           <p class="text-muted" style="font-size:0.86rem;">
             Pesanan dipanggil atas nama <strong>${escapeHtml(profile.nama)}</strong> saat siap disajikan.
           </p>
@@ -154,78 +147,51 @@ export function renderCheckoutPage() {
     } else {
       serviceDetailsHtml = `
         <div class="stack-md">
-          ${
-            activeVenueBooking
-              ? `
-                <div class="notice-banner is-cobalt">
-                  ${ICONS.dineIn}
-                  <div style="flex:1;">
-                    <strong>Kamu punya meja aktif di ${escapeHtml(store.venue?.nama || 'Foodcourt ini')}: Meja ${activeVenueBooking.tableNomor}</strong>
-                    <div class="row-wrap" style="margin-top:8px;">
-                      <button type="button" class="chip ${checkoutDraft.reuseBookingId ? 'is-active' : ''}" data-action="co-reuse-table" data-booking-id="${escapeHtml(activeVenueBooking.bookingId)}">
-                        Pakai Meja ${activeVenueBooking.tableNomor} (Meja yang sama)
-                      </button>
-                      <button type="button" class="chip ${!checkoutDraft.reuseBookingId ? 'is-active' : ''}" data-action="co-pick-new-table">
-                        Pilih Meja Lain
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              `
-              : ''
-          }
+          <div class="stack-sm">
+            <span class="field-label">Posisi kamu saat ini</span>
+            <div class="row-wrap">
+              <button type="button" class="chip ${checkoutDraft.posisi === 'here' ? 'is-active' : ''}" data-action="co-posisi" data-pos="here">Sudah di tempat</button>
+              <button type="button" class="chip ${checkoutDraft.posisi === 'coming' ? 'is-active' : ''}" data-action="co-posisi" data-pos="coming">Akan datang</button>
+              ${
+                checkoutDraft.posisi === 'coming'
+                  ? `<label class="row-wrap" style="font-size:0.84rem;font-weight:700;">
+                      <span>Jam datang:</span>
+                      <input type="time" class="input" style="width:auto;" value="${escapeHtml(checkoutDraft.arrivalTime)}" data-action="co-arrival-time" />
+                    </label>`
+                  : ''
+              }
+            </div>
+          </div>
 
-          ${
-            !checkoutDraft.reuseBookingId
-              ? `
-                <div class="stack-sm">
-                  <span class="field-label">Posisi kamu saat ini</span>
-                  <div class="row-wrap">
-                    <button type="button" class="chip ${checkoutDraft.posisi === 'here' ? 'is-active' : ''}" data-action="co-posisi" data-pos="here">Sudah di tempat</button>
-                    <button type="button" class="chip ${checkoutDraft.posisi === 'coming' ? 'is-active' : ''}" data-action="co-posisi" data-pos="coming">Akan datang</button>
-                    ${
-                      checkoutDraft.posisi === 'coming'
-                        ? `<label class="row-wrap" style="font-size:0.84rem;font-weight:700;">
-                            <span>Jam datang:</span>
-                            <input type="time" class="input" style="width:auto;" value="${escapeHtml(checkoutDraft.arrivalTime)}" data-action="co-arrival-time" />
-                          </label>`
-                        : ''
-                    }
-                  </div>
-                </div>
-
-                <div class="stack-sm">
-                  <div class="row-between">
-                    <span class="field-label">${store.venue ? 'Pilih Meja Bersama Foodcourt' : 'Pilih Nomor Meja'} (durasi ${store.durasi_meja_menit} menit)</span>
-                    <div class="row-wrap" style="font-size:0.75rem;gap:10px;">
-                      <span><span class="badge badge-ok">Kosong</span></span>
-                      <span><span class="badge badge-muted">Terisi</span></span>
-                      <span><span class="badge badge-cobalt-solid">Pilihanmu</span></span>
-                    </div>
-                  </div>
-                  <div class="table-grid">
-                    ${tables
-                      .map((t) => {
-                        const isSel = checkoutDraft.selectedTableId === t.table_id;
-                        return `
-                          <button
-                            type="button"
-                            class="table-tile ${!t.tersedia ? 'is-occupied' : isSel ? 'is-selected' : ''}"
-                            ${!t.tersedia ? 'disabled' : ''}
-                            data-action="co-select-table"
-                            data-table-id="${escapeHtml(t.table_id)}"
-                          >
-                            <span>Meja ${t.nomor}</span>
-                            <small>${t.tersedia ? `${t.kapasitas} org` : 'Terisi'}</small>
-                          </button>
-                        `;
-                      })
-                      .join('')}
-                  </div>
-                </div>
-              `
-              : ''
-          }
+          <div class="stack-sm">
+            <div class="row-between">
+              <span class="field-label">Pilih Nomor Meja (durasi ${store.durasi_meja_menit} menit)</span>
+              <div class="row-wrap" style="font-size:0.75rem;gap:10px;">
+                <span><span class="badge badge-ok">Kosong</span></span>
+                <span><span class="badge badge-muted">Terisi</span></span>
+                <span><span class="badge badge-cobalt-solid">Pilihanmu</span></span>
+              </div>
+            </div>
+            <div class="table-grid">
+              ${tables
+                .map((t) => {
+                  const isSel = checkoutDraft.selectedTableId === t.table_id;
+                  return `
+                    <button
+                      type="button"
+                      class="table-tile ${!t.tersedia ? 'is-occupied' : isSel ? 'is-selected' : ''}"
+                      ${!t.tersedia ? 'disabled' : ''}
+                      data-action="co-select-table"
+                      data-table-id="${escapeHtml(t.table_id)}"
+                    >
+                      <span>Meja ${t.nomor}</span>
+                      <small>${t.tersedia ? `${t.kapasitas} org` : 'Terisi'}</small>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
         </div>
       `;
     }
@@ -256,8 +222,6 @@ export function renderCheckoutPage() {
         }`
       : !usesTables
       ? `Dine-in · a.n. ${profile.nama}`
-      : checkoutDraft.reuseBookingId && activeVenueBooking
-      ? `Dine-in · Meja ${activeVenueBooking.tableNomor} (Gabung meja)`
       : selectedTableObj
       ? `Dine-in · Meja ${selectedTableObj.nomor}`
       : 'Belum pilih meja';
