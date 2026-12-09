@@ -13,6 +13,7 @@
  *   media.js          unggah logo, banner, produk, QRIS            B
  *   reports.js        laporan dan biaya                            C
  *   notifications.js  notifikasi dan Realtime                     A, B, C
+ *   admin.js          verifikasi toko, moderasi, foodcourt         Admin
  */
 export * from './api/helpers.js';
 export * from './api/auth.js';
@@ -23,3 +24,4 @@ export * from './api/owner.js';
 export * from './api/media.js';
 export * from './api/reports.js';
 export * from './api/notifications.js';
+export * from './api/admin.js';

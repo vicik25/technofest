@@ -32,15 +32,32 @@ import {
   getLiveStores,
   getLiveTables,
   getLiveVenues,
+  getLiveOwnerProducts,
+  getLiveExpenses,
+  getLiveReport,
+  getLiveProductAvgVolume,
+  getLiveAdminStores,
+  getLiveAdminProfiles,
+  getLiveAdminReviews,
   isLive,
+  liveAdminSaveVenue,
+  liveAdminToggleReview,
+  liveAdminVerifyStore,
   liveConfirmPayment,
+  liveCreateExpense,
   liveCreateOrder,
+  liveCreatePosOrder,
   liveDemoLogin,
+  liveEnsureReport,
+  liveLockPosWithOwnerPassword,
   liveMarkAllNotificationsRead,
   liveRegisterOrUpdateStore,
   liveRejectPaymentProof,
+  liveRunExpiry,
+  liveSaveProduct,
   liveSaveStorePaymentSettings,
   liveSendQuickMessage,
+  liveSetStorePin,
   liveSignIn,
   liveSignOut,
   liveSignUpAccount,
@@ -59,7 +76,8 @@ export const BACKEND_INTEGRATION_STATUS = {
     'payments.js (getStorePaymentInfo, saveStorePaymentSettings, uploadPaymentProof, confirmPayment, rejectPaymentProof)',
     'owner.js (setStorePin, verifyStorePin, fetchOwnerProducts, saveProductWithCost, createPosOrder, fetchStoreOrders, updateOrderStatus, sendQuickMessage)',
     'reports.js (getReport, fetchExpenses, createExpense)',
-    'notifications.js (fetchNotifications, markNotificationRead, subscribeStoreOrders, subscribeCustomerOrders)',
+    'notifications.js (fetchNotifications, markNotificationRead, registerPushToken, subscribeStoreOrders, subscribeCustomerOrders)',
+    'admin.js (fetchAdminStores, fetchAdminReviews, adminVerifyStore, adminToggleReview, adminSaveVenue)',
   ],
 };
 
@@ -353,12 +371,14 @@ export function setStorePin(storeId, pin) {
   if (!/^[0-9]{4,6}$/.test(clean)) {
     throw new Error('PIN Mode Kasir harus 4 hingga 6 digit angka.');
   }
+  if (isLive()) return liveSetStorePin(storeId, clean);
   const state = getState();
   state.db.storeSecrets[storeId] = clean;
   persistDb();
 }
 
 export function verifyStorePin(storeId, pin) {
+  if (isLive()) return liveVerifyStorePin(storeId, pin);
   const state = getState();
   const expected = state.db.storeSecrets[storeId] || '1234';
   if (String(pin || '').trim() !== expected) {
@@ -375,6 +395,7 @@ export function lockPosModeWithOwnerPassword(password) {
   if (!profile || profile.role !== 'owner') {
     throw new Error('Sesi pemilik tidak valid.');
   }
+  if (isLive()) return liveLockPosWithOwnerPassword(password);
   if (profile.password !== password) {
     throw new Error('Kata sandi pemilik salah.');
   }
@@ -1022,6 +1043,7 @@ export async function submitReview({ orderId, storeId, rating, komentar = '' }) 
 // ============================================================================
 
 export function fetchOwnerProducts(storeId) {
+  if (isLive()) return getLiveOwnerProducts(storeId);
   const { db } = getState();
   return db.products
     .filter((p) => p.store_id === storeId)
@@ -1041,6 +1063,19 @@ export function saveProductWithCost(storeId, product) {
   if (!Number.isFinite(harga) || harga <= 0) throw new Error('Harga jual harus lebih dari 0.');
   if (!Number.isFinite(hpp) || hpp < 0) throw new Error('HPP (modal per porsi) wajib diisi.');
   if (!Number.isFinite(stok) || stok < 0) throw new Error('Stok tidak boleh negatif.');
+
+  if (isLive()) {
+    return liveSaveProduct(storeId, {
+      ...product,
+      nama,
+      kategori,
+      harga,
+      hpp,
+      stok,
+      ambang_stok: Math.max(0, ambang),
+      aktif: product.aktif ?? true,
+    });
+  }
 
   if (product.id) {
     const target = state.db.products.find((p) => p.id === product.id && p.store_id === storeId);
@@ -1272,6 +1307,17 @@ export function createPosOrder({
   tableNomor = null,
   namaPelanggan = 'Pelanggan Kasir',
 }) {
+  if (isLive()) {
+    return liveCreatePosOrder({
+      storeId,
+      items,
+      modeLayanan,
+      metodeBayar,
+      uangDiterima,
+      tableNomor,
+      namaPelanggan,
+    });
+  }
   const state = getState();
   const store = state.db.stores.find((s) => s.id === storeId);
   if (!store) throw new Error('Toko tidak ditemukan.');
@@ -1354,6 +1400,9 @@ export function createPosOrder({
 // ============================================================================
 
 export function getStoreReport(storeId, { period = '7d', source = 'all', customStart = null, customEnd = null } = {}) {
+  if (isLive()) {
+    return getLiveReport(storeId, { period, source, customStart, customEnd });
+  }
   const { db } = getState();
   const now = new Date();
   let start = new Date();
@@ -1470,6 +1519,7 @@ export function createExpense(storeId, { nama, nominal, tanggal }) {
   const num = Number(nominal);
   if (!clean) throw new Error('Nama biaya wajib diisi.');
   if (!Number.isFinite(num) || num <= 0) throw new Error('Nominal biaya harus lebih dari 0.');
+  if (isLive()) return liveCreateExpense(storeId, { nama: clean, nominal: num, tanggal });
   const state = getState();
   const exp = {
     id: makeId('exp'),
@@ -1484,6 +1534,7 @@ export function createExpense(storeId, { nama, nominal, tanggal }) {
 }
 
 export function getProduct30DayAvgVolume(storeId, productId) {
+  if (isLive()) return getLiveProductAvgVolume(storeId, productId);
   const { db } = getState();
   const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
   let qtyTotal = 0;
@@ -1537,6 +1588,7 @@ export async function markAllNotificationsRead() {
 // ============================================================================
 
 export function adminVerifyStore(storeId, decision, alasan = '') {
+  if (isLive()) return liveAdminVerifyStore(storeId, decision, alasan);
   const state = getState();
   const store = state.db.stores.find((s) => s.id === storeId);
   if (!store) throw new Error('Toko tidak ditemukan.');
@@ -1555,6 +1607,7 @@ export function adminVerifyStore(storeId, decision, alasan = '') {
 }
 
 export function adminToggleReviewVisibility(reviewId) {
+  if (isLive()) return liveAdminToggleReview(reviewId);
   const state = getState();
   const rev = state.db.reviews.find((r) => r.id === reviewId);
   if (!rev) throw new Error('Ulasan tidak ditemukan.');
@@ -1564,6 +1617,7 @@ export function adminToggleReviewVisibility(reviewId) {
 }
 
 export function adminSaveVenue(venueInput) {
+  if (isLive()) return liveAdminSaveVenue(venueInput);
   const state = getState();
   const nama = (venueInput.nama || '').trim();
   const alamat = (venueInput.alamat || '').trim();
@@ -1621,4 +1675,23 @@ export function adminSaveVenue(venueInput) {
 
   persistDb();
   return venue;
+}
+
+// ============================================================================
+// LIVE WORKSPACE HELPERS
+// ============================================================================
+
+/**
+ * Menyiapkan cache laporan sebelum view sinkron dirender.
+ * Di mode demo fungsi ini hanya mengembalikan laporan lokal.
+ */
+export async function prepareStoreReport(storeId, options = {}) {
+  if (isLive()) return liveEnsureReport(storeId, options);
+  return getStoreReport(storeId, options);
+}
+
+/** Membersihkan pembayaran digital yang melewati tenggat (server-side). */
+export async function sweepExpiredPayments() {
+  if (isLive()) return liveRunExpiry();
+  return 0;
 }
