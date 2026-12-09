@@ -41,8 +41,9 @@ Supabase untuk Edge Function.
 supabase functions deploy send-fcm --no-verify-jwt
 ```
 
-`--no-verify-jwt` dipakai agar bisa dipanggil oleh cron/internal. Fungsi tetap
-mewajibkan service role untuk RPC antrean.
+`--no-verify-jwt` dipakai agar bisa dipanggil oleh cron/internal. Handler tetap
+memeriksa header `Authorization: Bearer <service-role-key>` sebelum memproses
+antrean. Jangan pernah mengirim service role key ke browser atau aplikasi klien.
 
 ## 4. Jadwalkan
 

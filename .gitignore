@@ -11,6 +11,10 @@ Thumbs.db
 desktop.ini
 *.log
 .vscode/
+!.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 
 # Dependencies & build (jika suatu saat digunakan)

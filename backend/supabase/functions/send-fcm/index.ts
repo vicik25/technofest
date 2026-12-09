@@ -22,24 +22,52 @@ const FCM_CLIENT_EMAIL = Deno.env.get('FCM_CLIENT_EMAIL') ?? '';
 const FCM_PRIVATE_KEY = (Deno.env.get('FCM_PRIVATE_KEY') ?? '').replace(/\\n/g, '\n');
 
 const encoder = new TextEncoder();
-let cachedAccessToken = null;
+let cachedAccessToken: string | null = null;
 let cachedAccessTokenExpiresAt = 0;
 
-function jsonResponse(body, status = 200) {
+type PushQueueItem = {
+  id: string;
+  token: string;
+  title: string;
+  body: string;
+  data: Record<string, unknown> | null;
+};
+
+type FcmSendResult =
+  | { ok: true }
+  | { ok: false; error: string; tokenInvalid: boolean };
+
+function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
 }
 
-function base64UrlEncode(input) {
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function isPushQueueItem(value: unknown): value is PushQueueItem {
+  if (typeof value !== 'object' || value === null) return false;
+  const item = value as Record<string, unknown>;
+  return (
+    typeof item.id === 'string' &&
+    typeof item.token === 'string' &&
+    typeof item.title === 'string' &&
+    typeof item.body === 'string' &&
+    (item.data === null || (typeof item.data === 'object' && !Array.isArray(item.data)))
+  );
+}
+
+function base64UrlEncode(input: string | ArrayBuffer) {
   const bytes = typeof input === 'string' ? encoder.encode(input) : new Uint8Array(input);
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-function pemToArrayBuffer(pem) {
+function pemToArrayBuffer(pem: string): ArrayBuffer {
   const clean = pem
     .replace(/-----BEGIN PRIVATE KEY-----/g, '')
     .replace(/-----END PRIVATE KEY-----/g, '')
@@ -85,26 +113,39 @@ async function getGoogleAccessToken() {
     }),
   });
 
-  const data = await res.json().catch(() => ({}));
+  const data: Record<string, unknown> = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(`OAuth FCM gagal: ${data.error_description || data.error || res.status}`);
+    throw new Error(
+      `OAuth FCM gagal: ${data.error_description || data.error || res.status}`
+    );
+  }
+
+  if (typeof data.access_token !== 'string') {
+    throw new Error('OAuth FCM tidak mengembalikan access token.');
   }
 
   cachedAccessToken = data.access_token;
-  cachedAccessTokenExpiresAt = now + Number(data.expires_in || 3600);
+  cachedAccessTokenExpiresAt =
+    now + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
   return cachedAccessToken;
 }
 
-function stringifyData(data) {
-  const out = {};
+function stringifyData(
+  data: Record<string, unknown> | null | undefined
+): Record<string, string> {
+  const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(data || {})) {
     if (value === null || value === undefined) continue;
-    out[key] = typeof value === 'string' ? value : JSON.stringify(value);
+    const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+    if (serialized !== undefined) out[key] = serialized;
   }
   return out;
 }
 
-async function sendOne(accessToken, item) {
+async function sendOne(
+  accessToken: string,
+  item: PushQueueItem
+): Promise<FcmSendResult> {
   const message = {
     token: item.token,
     notification: { title: item.title, body: item.body },
@@ -129,18 +170,40 @@ async function sendOne(accessToken, item) {
     }
   );
 
-  const data = await res.json().catch(() => ({}));
+  const data: Record<string, unknown> = await res.json().catch(() => ({}));
   if (res.ok) return { ok: true };
 
-  const errorCode = data?.error?.details?.[0]?.errorCode || data?.error?.status || '';
-  const messageText = data?.error?.message || `FCM HTTP ${res.status}`;
-  const tokenInvalid = /UNREGISTERED|INVALID_ARGUMENT|NOT_FOUND/i.test(`${errorCode} ${messageText}`);
-  return { ok: false, error: messageText, tokenInvalid };
+  const fcmError =
+    typeof data.error === 'object' && data.error !== null
+      ? (data.error as Record<string, unknown>)
+      : {};
+  const details = Array.isArray(fcmError.details) ? fcmError.details : [];
+  const firstDetail =
+    typeof details[0] === 'object' && details[0] !== null
+      ? (details[0] as Record<string, unknown>)
+      : {};
+  const errorCode = firstDetail.errorCode || fcmError.status || '';
+  const messageText = fcmError.message || `FCM HTTP ${res.status}`;
+  const tokenInvalid = /UNREGISTERED|NOT_FOUND/i.test(
+    `${errorCode} ${messageText}`
+  );
+  return { ok: false, error: String(messageText), tokenInvalid };
 }
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok');
+  }
+
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
+  }
+
+  if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
+    return jsonResponse(
+      { error: 'SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY belum tersedia.' },
+      500
+    );
   }
 
   if (!FCM_PROJECT_ID || !FCM_CLIENT_EMAIL || !FCM_PRIVATE_KEY) {
@@ -150,11 +213,16 @@ Deno.serve(async (req) => {
     );
   }
 
+  if (req.headers.get('Authorization') !== `Bearer ${SERVICE_ROLE_KEY}`) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const limit = Number(new URL(req.url).searchParams.get('limit') || 50);
+  const requestedLimit = Number(new URL(req.url).searchParams.get('limit') || 50);
+  const limit = Number.isFinite(requestedLimit) ? requestedLimit : 50;
   const { data: rows, error } = await supabase.rpc('claim_push_queue', {
     p_limit: Math.max(1, Math.min(limit, 200)),
   });
@@ -163,12 +231,15 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: error.message }, 500);
   }
 
-  const queue = Array.isArray(rows) ? rows : [];
+  if (!Array.isArray(rows) || !rows.every(isPushQueueItem)) {
+    return jsonResponse({ error: 'Format antrean push tidak valid.' }, 500);
+  }
+  const queue = rows;
   if (queue.length === 0) {
     return jsonResponse({ sent: 0, failed: 0, message: 'Antrean kosong.' });
   }
 
-  let accessToken;
+  let accessToken: string;
   try {
     accessToken = await getGoogleAccessToken();
   } catch (err) {
@@ -176,10 +247,10 @@ Deno.serve(async (req) => {
       await supabase.rpc('complete_push_queue', {
         p_id: item.id,
         p_success: false,
-        p_error: String(err.message || err),
+        p_error: errorMessage(err),
       });
     }
-    return jsonResponse({ error: String(err.message || err) }, 500);
+    return jsonResponse({ error: errorMessage(err) }, 500);
   }
 
   let sent = 0;
@@ -207,7 +278,7 @@ Deno.serve(async (req) => {
       await supabase.rpc('complete_push_queue', {
         p_id: item.id,
         p_success: false,
-        p_error: String(err.message || err),
+        p_error: errorMessage(err),
       });
     }
   }
