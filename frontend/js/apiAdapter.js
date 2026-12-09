@@ -216,6 +216,24 @@ export async function registerOrUpdateOwnerStore(input) {
 
   const modeToko = input.mode_toko === 'private' ? 'private' : 'public';
   const venueId = input.venue_id || null;
+  const pakaiNomorMeja = venueId ? false : Boolean(input.pakai_nomor_meja);
+  const durasiMejaMenit = Math.max(15, Number(input.durasi_meja_menit) || 90);
+
+  const syncDemoTables = (storeId, enabled, tableCount) => {
+    state.db.storeTables = state.db.storeTables.filter((t) => t.store_id !== storeId);
+    if (!enabled) return;
+    const count = Math.max(1, Math.min(40, Number(tableCount) || 8));
+    for (let i = 1; i <= count; i++) {
+      state.db.storeTables.push({
+        id: `${storeId}-tbl-${i}`,
+        venue_id: null,
+        store_id: storeId,
+        nomor: i,
+        kapasitas: 4,
+        aktif: true,
+      });
+    }
+  };
 
   if (!existing) {
     const newStoreId = makeId('store');
@@ -244,8 +262,8 @@ export async function registerOrUpdateOwnerStore(input) {
       mode_toko: modeToko,
       status_verifikasi: modeToko === 'private' ? 'approved' : 'pending',
       alasan_tolak: null,
-      pakai_nomor_meja: Boolean(input.pakai_nomor_meja),
-      durasi_meja_menit: Number(input.durasi_meja_menit) || 90,
+      pakai_nomor_meja: pakaiNomorMeja,
+      durasi_meja_menit: durasiMejaMenit,
       metode_aktif: input.metode_aktif || { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: false, transfer: false }, // Doc 2: default Tunai
       preorder_min_jam: Number(input.preorder_min_jam) || 24,
@@ -255,6 +273,7 @@ export async function registerOrUpdateOwnerStore(input) {
     };
     state.db.stores.push(newStore);
     state.db.storeSecrets[newStoreId] = input.pin || '1234';
+    syncDemoTables(newStoreId, pakaiNomorMeja, input.table_count);
     persistDb();
     return newStore;
   }
@@ -280,28 +299,15 @@ export async function registerOrUpdateOwnerStore(input) {
     venue_id: venueId,
     mode_toko: modeToko,
     status_verifikasi: nextVerification,
-    pakai_nomor_meja: Boolean(input.pakai_nomor_meja),
-    durasi_meja_menit: Math.max(15, Number(input.durasi_meja_menit) || 90),
+    pakai_nomor_meja: pakaiNomorMeja,
+    durasi_meja_menit: durasiMejaMenit,
     metode_aktif: input.metode_aktif || existing.metode_aktif,
     jam_buka: input.jam_buka || existing.jam_buka,
     preorder_min_jam: Math.max(1, Number(input.preorder_min_jam) || 24),
   });
 
-  // Sync standalone store_tables if store is standalone and uses table numbers
-  if (!venueId && existing.pakai_nomor_meja && input.table_count !== undefined) {
-    const count = Math.max(1, Math.min(40, Number(input.table_count) || 1));
-    state.db.storeTables = state.db.storeTables.filter((t) => t.store_id !== existing.id);
-    for (let i = 1; i <= count; i++) {
-      state.db.storeTables.push({
-        id: `${existing.id}-tbl-${i}`,
-        venue_id: null,
-        store_id: existing.id,
-        nomor: i,
-        kapasitas: 4,
-        aktif: true,
-      });
-    }
-  }
+  // Sync standalone store_tables (non-foodcourt only)
+  syncDemoTables(existing.id, !venueId && existing.pakai_nomor_meja, input.table_count);
 
   persistDb();
   return existing;
@@ -394,11 +400,10 @@ export function fetchVenues() {
     const venueStores = db.stores.filter(
       (s) => s.venue_id === v.id && s.mode_toko === 'public' && s.status_verifikasi === 'approved'
     );
-    const sharedTables = db.storeTables.filter((t) => t.venue_id === v.id && t.aktif);
     return {
       ...v,
       storeCount: venueStores.length,
-      tableCount: sharedTables.length,
+      tableCount: 0,
     };
   });
 }
@@ -410,7 +415,7 @@ export function fetchVenueDetail(slug) {
     const stores = getLiveStores()
       .filter((s) => s.venue_id === venue.id)
       .sort((a, b) => (b.rating_avg || 0) - (a.rating_avg || 0));
-    return { venue, stores, sharedTables: getLiveSharedTables(venue.id) };
+    return { venue, stores, sharedTables: [] };
   }
   const { db } = getState();
   const venue = db.venues.find((v) => v.slug === slug);
@@ -418,8 +423,7 @@ export function fetchVenueDetail(slug) {
   const stores = db.stores
     .filter((s) => s.venue_id === venue.id && s.mode_toko === 'public' && s.status_verifikasi === 'approved')
     .sort((a, b) => b.rating_avg - a.rating_avg);
-  const sharedTables = db.storeTables.filter((t) => t.venue_id === venue.id && t.aktif);
-  return { venue, stores, sharedTables };
+  return { venue, stores, sharedTables: [] };
 }
 
 export function fetchMarketplaceStores({
@@ -555,35 +559,28 @@ export function fetchStoreDetail(slug) {
 }
 
 export function getStoreTablesForStore(store) {
+  if (!store || store.venue_id || !store.pakai_nomor_meja) return [];
   if (isLive()) {
-    if (store.venue_id) return getLiveSharedTables(store.venue_id);
-    if (store.pakai_nomor_meja) return getLiveTables(store.id);
-    return [];
+    return getLiveTables(store.id);
   }
   const { db } = getState();
-  if (store.venue_id) {
-    return db.storeTables
-      .filter((t) => t.venue_id === store.venue_id && t.aktif)
-      .sort((a, b) => a.nomor - b.nomor);
-  }
-  if (store.pakai_nomor_meja) {
-    return db.storeTables
-      .filter((t) => t.store_id === store.id && t.aktif)
-      .sort((a, b) => a.nomor - b.nomor);
-  }
-  return [];
+  return db.storeTables
+    .filter((t) => t.store_id === store.id && t.aktif)
+    .sort((a, b) => a.nomor - b.nomor);
 }
 
 export function getAvailableTables(storeId, waktuMulaiIso = null) {
-  if (isLive()) return getLiveTables(storeId);
+  if (isLive()) {
+    const store = getLiveStores().find((s) => s.id === storeId);
+    if (store && (store.venue_id || !store.pakai_nomor_meja)) return [];
+    return getLiveTables(storeId);
+  }
   const { db } = getState();
   const store = db.stores.find((s) => s.id === storeId);
-  if (!store) return [];
+  if (!store || store.venue_id || !store.pakai_nomor_meja) return [];
   const tables = getStoreTablesForStore(store);
   const startMs = waktuMulaiIso ? new Date(waktuMulaiIso).getTime() : Date.now();
-  const durationMin = store.venue_id
-    ? (db.venues.find((v) => v.id === store.venue_id)?.durasi_meja_menit || 90)
-    : (store.durasi_meja_menit || 90);
+  const durationMin = store.durasi_meja_menit || 90;
   const endMs = startMs + durationMin * 60000;
 
   return tables.map((t) => {
@@ -597,7 +594,7 @@ export function getAvailableTables(storeId, waktuMulaiIso = null) {
       table_id: t.id,
       nomor: t.nomor,
       kapasitas: t.kapasitas,
-      sumber_meja: store.venue_id ? 'foodcourt' : 'toko',
+      sumber_meja: 'toko',
       tersedia: !conflict,
     };
   });
@@ -798,10 +795,10 @@ export async function createOrder({
     total += prod.harga * row.qty;
   }
 
-  // Validate table booking for dine_in when store or foodcourt uses tables
+  // Validate table booking for dine_in when standalone store uses tables
   let finalBookingId = null;
   let tableNomor = null;
-  const usesTables = Boolean(store.venue_id || store.pakai_nomor_meja);
+  const usesTables = Boolean(!store.venue_id && store.pakai_nomor_meja);
 
   if (modeLayanan === 'dine_in' && usesTables) {
     if (bookingId) {
@@ -1604,19 +1601,6 @@ export function adminSaveVenue(venueInput) {
       durasi_meja_menit: 90,
     };
     state.db.venues.push(venue);
-  }
-
-  // Rebuild shared tables cleanly
-  state.db.storeTables = state.db.storeTables.filter((t) => t.venue_id !== venue.id);
-  for (let i = 1; i <= tableCount; i++) {
-    state.db.storeTables.push({
-      id: `${venue.id}-tbl-${i}`,
-      venue_id: venue.id,
-      store_id: null,
-      nomor: i,
-      kapasitas: 4,
-      aktif: true,
-    });
   }
 
   persistDb();

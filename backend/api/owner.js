@@ -5,6 +5,83 @@
  */
 import { supabase } from '../supabaseClient.js';
 
+export async function fetchOwnerStoreTables(storeId) {
+  const { data, error } = await supabase
+    .from('store_tables')
+    .select('*')
+    .eq('store_id', storeId)
+    .is('venue_id', null)
+    .eq('aktif', true)
+    .order('nomor', { ascending: true });
+
+  if (error) throw error;
+  return data || [];
+}
+
+/**
+ * Menyelaraskan daftar meja toko mandiri (non-foodcourt) di `store_tables`.
+ * Baris lama tidak di-DELETE agar riwayat booking/pesanan tetap utuh.
+ */
+export async function syncStoreTables(storeId, { enabled = false, tableCount = 8 } = {}) {
+  const { data: existing, error: fetchErr } = await supabase
+    .from('store_tables')
+    .select('id, nomor, kapasitas, aktif')
+    .eq('store_id', storeId)
+    .is('venue_id', null)
+    .order('nomor', { ascending: true });
+
+  if (fetchErr) throw fetchErr;
+  const rows = existing || [];
+
+  if (!enabled) {
+    const activeIds = rows.filter((r) => r.aktif).map((r) => r.id);
+    if (activeIds.length > 0) {
+      const { error } = await supabase
+        .from('store_tables')
+        .update({ aktif: false })
+        .in('id', activeIds);
+      if (error) throw error;
+    }
+    return [];
+  }
+
+  const count = Math.max(1, Math.min(40, Number(tableCount) || 8));
+  const byNomor = new Map(rows.map((r) => [r.nomor, r]));
+  const toInsert = [];
+  const toEnableIds = [];
+  const toDisableIds = [];
+
+  for (let n = 1; n <= count; n++) {
+    const row = byNomor.get(n);
+    if (!row) {
+      toInsert.push({ store_id: storeId, venue_id: null, nomor: n, kapasitas: 4, aktif: true });
+    } else if (!row.aktif) {
+      toEnableIds.push(row.id);
+    }
+  }
+
+  for (const row of rows) {
+    if (row.nomor > count && row.aktif) {
+      toDisableIds.push(row.id);
+    }
+  }
+
+  if (toInsert.length > 0) {
+    const { error } = await supabase.from('store_tables').insert(toInsert);
+    if (error) throw error;
+  }
+  if (toEnableIds.length > 0) {
+    const { error } = await supabase.from('store_tables').update({ aktif: true }).in('id', toEnableIds);
+    if (error) throw error;
+  }
+  if (toDisableIds.length > 0) {
+    const { error } = await supabase.from('store_tables').update({ aktif: false }).in('id', toDisableIds);
+    if (error) throw error;
+  }
+
+  return fetchOwnerStoreTables(storeId);
+}
+
 export async function setStorePin(storeId, pin) {
   const { data, error } = await supabase.rpc('set_store_pin', {
     p_store_id: storeId,

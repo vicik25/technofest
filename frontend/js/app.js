@@ -761,7 +761,7 @@ async function handleActionClick(el, event) {
         paymentChannel: checkoutDraft.paymentChannel,
         waktuAmbil,
         tableId: checkoutDraft.selectedTableId,
-        bookingId: checkoutDraft.reuseBookingId,
+        bookingId: null,
         catatan: checkoutDraft.catatan,
       });
 
@@ -1122,6 +1122,21 @@ async function handleActionClick(el, event) {
   }
 }
 
+function syncSetupField(target) {
+  if (!target.name) return;
+  if (target.type === 'checkbox') {
+    setupDraft[target.name] = Boolean(target.checked);
+  } else {
+    setupDraft[target.name] = target.value;
+  }
+  if (target.name === 'venue_id' && target.value) {
+    setupDraft.pakai_nomor_meja = false;
+  }
+  if (['deskripsi', 'nama', 'kategori', 'area', 'mode_toko', 'venue_id', 'pakai_nomor_meja'].includes(target.name)) {
+    renderApp();
+  }
+}
+
 function handleInputChange(target) {
   const action = target.dataset.action;
   const state = getState();
@@ -1139,10 +1154,7 @@ function handleInputChange(target) {
     return;
   }
   if (action === 'setup-field') {
-    setupDraft[target.name] = target.value;
-    if (target.name === 'deskripsi' || target.name === 'nama' || target.name === 'kategori' || target.name === 'area' || target.name === 'mode_toko') {
-      renderApp();
-    }
+    syncSetupField(target);
     return;
   }
   if (action === 'owner-prod-search') {
@@ -1175,6 +1187,18 @@ async function handleFileOrSelectChange(target) {
   const state = getState();
 
   try {
+    if (action === 'setup-field') {
+      syncSetupField(target);
+      return;
+    }
+    if (action === 'settings-toggle-table') {
+      const form = target.closest('form');
+      const cnt = form?.querySelector('#set-tbl-cnt');
+      const dur = form?.querySelector('#set-tbl-dur');
+      if (cnt) cnt.disabled = !target.checked;
+      if (dur) dur.disabled = !target.checked;
+      return;
+    }
     if (action === 'mp-sort') {
       state.marketplaceFilter.sortBy = target.value;
       state.marketplaceFilter.page = 1;
@@ -1326,6 +1350,8 @@ async function handleFormSubmit(e) {
 
     if (form.id === 'owner-setup-form') {
       const fd = new FormData(form);
+      const venueId = String(fd.get('venue_id') || '') || null;
+      const pakaiMeja = venueId ? false : Boolean(fd.get('pakai_nomor_meja'));
       const store = await registerOrUpdateOwnerStore({
         nama: String(fd.get('nama') || ''),
         kategori: String(fd.get('kategori') || 'makanan_berat'),
@@ -1336,7 +1362,10 @@ async function handleFormSubmit(e) {
         logo_url: setupDraft.logo_url,
         foto_url: setupDraft.foto_url,
         mode_toko: String(fd.get('mode_toko') || 'public'),
-        venue_id: String(fd.get('venue_id') || '') || null,
+        venue_id: venueId,
+        pakai_nomor_meja: pakaiMeja,
+        table_count: pakaiMeja && fd.get('table_count') ? Number(fd.get('table_count')) : undefined,
+        durasi_meja_menit: pakaiMeja && fd.get('durasi_meja_menit') ? Number(fd.get('durasi_meja_menit')) : 90,
       });
       addToast(
         store.mode_toko === 'private'
@@ -1525,7 +1554,7 @@ async function handleFormSubmit(e) {
         tableCount: Number(fd.get('tableCount') || 6),
       });
       Object.assign(adminVenueDraft, { id: null, nama: '', alamat: '', area: '', maps_url: '', tableCount: 8 });
-      addToast(`Foodcourt "${venue.nama}" & meja bersama disimpan.`, 'ok');
+      addToast(`Foodcourt "${venue.nama}" disimpan.`, 'ok');
       renderApp();
     }
   } catch (err) {

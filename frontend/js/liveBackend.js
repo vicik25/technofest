@@ -97,26 +97,17 @@ function sortStores(list, sortBy) {
 
 async function loadMarketplaceData() {
   const { api, supabase } = live;
-  const [venuesRes, storesRes, tablesRes] = await Promise.all([
+  const [venuesRes, storesRes] = await Promise.all([
     supabase.from('venues').select('*').order('nama', { ascending: true }),
     api.fetchMarketplaceStores({ page: 1, pageSize: 200 }),
-    supabase.from('store_tables').select('*').eq('aktif', true).order('nomor', { ascending: true }),
   ]);
 
   if (venuesRes.error) throw venuesRes.error;
 
   const venues = venuesRes.data || [];
   const stores = storesRes.stores || [];
-  const storeTables = tablesRes.error ? [] : tablesRes.data || [];
-
   const venueById = new Map(venues.map((v) => [v.id, v]));
   const sharedTablesByVenue = new Map();
-  for (const venue of venues) {
-    sharedTablesByVenue.set(
-      venue.id,
-      storeTables.filter((t) => t.venue_id === venue.id && t.aktif).map(mapTable)
-    );
-  }
 
   const enrichedStores = stores.map((store) => ({
     ...store,
@@ -139,15 +130,17 @@ async function loadMarketplaceData() {
   const tablesByStore = new Map();
   await Promise.all(
     enrichedStores.map(async (store) => {
+      // Meja hanya untuk kedai non-foodcourt yang mengaktifkan nomor meja
+      if (store.venue_id || !store.pakai_nomor_meja) {
+        tablesByStore.set(store.id, []);
+        return;
+      }
       let tables = [];
       try {
         const available = await api.getAvailableTables(store.id);
         tables = (available || []).map(mapTable);
       } catch (err) {
         console.warn('[live] gagal memuat meja toko', store.slug, err);
-      }
-      if (!tables.length && store.venue_id) {
-        tables = sharedTablesByVenue.get(store.venue_id) || [];
       }
       tablesByStore.set(store.id, tables);
     })
@@ -176,7 +169,7 @@ async function loadMarketplaceData() {
   const enrichedVenues = venues.map((venue) => ({
     ...venue,
     storeCount: enrichedStores.filter((store) => store.venue_id === venue.id).length,
-    tableCount: (sharedTablesByVenue.get(venue.id) || []).length,
+    tableCount: 0,
   }));
 
   live.venues = enrichedVenues;
@@ -307,6 +300,9 @@ export async function liveRegisterOrUpdateStore(input) {
   if (!live.profile) throw new Error('Silakan masuk terlebih dahulu.');
 
   const existing = live.profile.store || null;
+  const venueId = input.venue_id || null;
+  const pakaiNomorMeja = venueId ? false : Boolean(input.pakai_nomor_meja ?? existing?.pakai_nomor_meja ?? false);
+  const durasiMejaMenit = Math.max(15, Number(input.durasi_meja_menit ?? existing?.durasi_meja_menit ?? 90) || 90);
   const storeData = {
     nama: input.nama,
     kategori: input.kategori,
@@ -317,10 +313,10 @@ export async function liveRegisterOrUpdateStore(input) {
     logo_url: input.logo_url,
     foto_url: input.foto_url,
     mode_toko: input.mode_toko,
-    venue_id: input.venue_id,
+    venue_id: venueId,
     jam_buka: input.jam_buka || existing?.jam_buka || defaultJamBuka(),
-    pakai_nomor_meja: input.pakai_nomor_meja ?? existing?.pakai_nomor_meja ?? false,
-    durasi_meja_menit: input.durasi_meja_menit ?? existing?.durasi_meja_menit ?? 90,
+    pakai_nomor_meja: pakaiNomorMeja,
+    durasi_meja_menit: durasiMejaMenit,
     metode_aktif:
       input.metode_aktif ||
       existing?.metode_aktif || {
@@ -350,11 +346,26 @@ export async function liveRegisterOrUpdateStore(input) {
     });
   }
 
+  // Sinkronkan baris `store_tables` untuk toko mandiri (non-foodcourt)
+  try {
+    const syncedTables = await live.api.syncStoreTables(store.id, {
+      enabled: Boolean(!store.venue_id && store.pakai_nomor_meja),
+      tableCount: input.table_count,
+    });
+    live.tablesByStore.set(store.id, (syncedTables || []).map(mapTable));
+  } catch (err) {
+    console.warn('[live] gagal menyelaraskan meja toko', store.id, err);
+  }
+
   live.profile = { ...live.profile, store };
   syncLocalSession(live.profile);
 
   try {
     await loadMarketplaceData();
+    if (store.id && !store.venue_id && store.pakai_nomor_meja && !live.tablesByStore.get(store.id)?.length) {
+      const ownerTables = await live.api.fetchOwnerStoreTables(store.id);
+      live.tablesByStore.set(store.id, (ownerTables || []).map(mapTable));
+    }
   } catch (err) {
     console.warn('[live] gagal menyegarkan marketplace setelah simpan toko', err);
   }
@@ -479,32 +490,7 @@ async function loadMyOrders() {
 }
 
 function syncActiveVenueBooking() {
-  if (!live.profile || live.profile.role !== 'customer') {
-    persistActiveVenueBooking(null);
-    return;
-  }
-  const active = live.myOrders.find(
-    (order) =>
-      order.booking_id &&
-      order.table_nomor &&
-      !['completed', 'rejected', 'cancelled'].includes(order.status_pesanan)
-  );
-  if (!active) {
-    persistActiveVenueBooking(null);
-    return;
-  }
-  const store = live.stores.find((s) => s.id === active.store_id);
-  if (!store?.venue_id) {
-    persistActiveVenueBooking(null);
-    return;
-  }
-  persistActiveVenueBooking({
-    bookingId: active.booking_id,
-    venueId: store.venue_id,
-    tableId: active.booking?.table_id || null,
-    tableNomor: active.table_nomor,
-    waktuSelesai: active.booking?.waktu_selesai || null,
-  });
+  persistActiveVenueBooking(null);
 }
 
 async function loadStoreOrders(storeId) {
@@ -527,8 +513,18 @@ async function loadUserData() {
   await loadNotifications();
   if (live.profile.role === 'owner') {
     persistActiveVenueBooking(null);
-    const storeId = live.profile.store?.id;
-    if (storeId) await loadStoreOrders(storeId);
+    const store = live.profile.store;
+    if (store?.id) {
+      await loadStoreOrders(store.id);
+      if (!store.venue_id && store.pakai_nomor_meja) {
+        try {
+          const ownerTables = await live.api.fetchOwnerStoreTables(store.id);
+          live.tablesByStore.set(store.id, (ownerTables || []).map(mapTable));
+        } catch (err) {
+          console.warn('[live] gagal memuat meja pemilik', store.id, err);
+        }
+      }
+    }
     return;
   }
   if (live.profile.role === 'customer') {
@@ -554,13 +550,12 @@ async function refreshLiveStoreById(storeId) {
   try {
     const detail = await live.api.fetchStoreDetail(base.slug);
     let tables = [];
-    try {
-      tables = ((await live.api.getAvailableTables(storeId)) || []).map(mapTable);
-    } catch (err) {
-      console.warn('[live] gagal menyegarkan meja toko', base.slug, err);
-    }
-    if (!tables.length && base.venue_id) {
-      tables = live.sharedTablesByVenue.get(base.venue_id) || [];
+    if (!base.venue_id && base.pakai_nomor_meja) {
+      try {
+        tables = ((await live.api.getAvailableTables(storeId)) || []).map(mapTable);
+      } catch (err) {
+        console.warn('[live] gagal menyegarkan meja toko', base.slug, err);
+      }
     }
     live.tablesByStore.set(storeId, tables);
     if (!detail) return;

@@ -541,13 +541,13 @@ export function renderAdminPage() {
       </div>
     `;
   } else {
-    // Foodcourt & Shared Tables Tab
+    // Foodcourt Tab
     tabContent = `
       <div class="admin-split">
         <div class="stack-md">
           <div class="data-table-wrap">
             <table class="data-table">
-              <thead><tr><th>Foodcourt</th><th>Area</th><th>Kedai</th><th>Meja Bersama</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Foodcourt</th><th>Area</th><th>Kedai</th><th>Aksi</th></tr></thead>
               <tbody>
                 ${venues
                   .map(
@@ -556,8 +556,7 @@ export function renderAdminPage() {
                     <td><strong>${escapeHtml(v.nama)}</strong><div class="text-soft" style="font-size:0.76rem;">${escapeHtml(v.alamat)}</div></td>
                     <td>${escapeHtml(v.area)}</td>
                     <td>${v.storeCount} kedai</td>
-                    <td><span class="badge badge-ok">${v.tableCount} meja</span></td>
-                    <td><button type="button" class="btn btn-sm btn-outline" data-action="admin-edit-venue" data-venue-id="${escapeHtml(v.id)}">Ubah / Meja</button></td>
+                    <td><button type="button" class="btn btn-sm btn-outline" data-action="admin-edit-venue" data-venue-id="${escapeHtml(v.id)}">Ubah</button></td>
                   </tr>
                 `
                   )
@@ -580,21 +579,15 @@ export function renderAdminPage() {
             <label class="field-label" for="av-alamat">Alamat lengkap</label>
             <input id="av-alamat" name="alamat" class="input" value="${escapeHtml(adminVenueDraft.alamat)}" placeholder="Jl. Pesisir No. 1, Cipatujah" required />
           </div>
-          <div class="row-wrap">
-            <div class="field" style="flex:1;">
-              <label class="field-label" for="av-area">Area</label>
-              <input id="av-area" name="area" class="input" value="${escapeHtml(adminVenueDraft.area)}" placeholder="Cipatujah" required />
-            </div>
-            <div class="field" style="flex:0.8;">
-              <label class="field-label" for="av-tbl">Jumlah Meja Bersama</label>
-              <input id="av-tbl" name="tableCount" type="number" min="1" max="40" class="input" value="${adminVenueDraft.tableCount}" required />
-            </div>
+          <div class="field">
+            <label class="field-label" for="av-area">Area</label>
+            <input id="av-area" name="area" class="input" value="${escapeHtml(adminVenueDraft.area)}" placeholder="Cipatujah" required />
           </div>
           <div class="field">
             <label class="field-label" for="av-maps">Link Google Maps (HTTPS)</label>
             <input id="av-maps" name="maps_url" type="url" class="input" value="${escapeHtml(adminVenueDraft.maps_url)}" placeholder="https://maps.app.goo.gl/..." required />
           </div>
-          <button type="submit" class="btn btn-primary btn-block">Simpan Foodcourt &amp; Meja Bersama</button>
+          <button type="submit" class="btn btn-primary btn-block">Simpan Foodcourt</button>
         </form>
       </div>
     `;
@@ -633,7 +626,7 @@ export function renderAdminPage() {
           <div class="kpi-card is-mint">
             <span class="text-muted" style="font-size:0.78rem;font-weight:700;">Foodcourt</span>
             <span class="kpi-value">${venues.length}</span>
-            <span class="text-soft" style="font-size:0.76rem;">Lokasi meja bersama</span>
+            <span class="text-soft" style="font-size:0.76rem;">Lokasi pujasera</span>
           </div>
         </div>
 
