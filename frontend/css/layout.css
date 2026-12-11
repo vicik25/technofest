@@ -1,0 +1,446 @@
+/* ==========================================================================
+   FINDINEER — Page Shells & Responsive Layouts
+   Red Video Hero Stage + Spacious Marketplace, Storefront, Merchant, POS, Admin
+   ========================================================================== */
+
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding-inline: 32px;
+}
+
+.page-section {
+  padding-block: 38px;
+}
+
+.stack-sm { display: flex; flex-direction: column; gap: 12px; }
+.stack-md { display: flex; flex-direction: column; gap: 20px; }
+.stack-lg { display: flex; flex-direction: column; gap: 36px; }
+.stack-xl { display: flex; flex-direction: column; gap: var(--space-section); }
+
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.row-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* --------------------------------------------------------------------------
+   1. PUBLIC & CUSTOMER SHELL
+   -------------------------------------------------------------------------- */
+.public-shell { min-height: 100vh; display: flex; flex-direction: column; }
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--header-h);
+  background: var(--paper-card);
+  border-bottom: var(--border-brutal);
+}
+
+.site-header-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-red);
+  color: #FFFFFF;
+  border: var(--border-subtle);
+  box-shadow: var(--shadow-brutal-xs);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.header-nav { display: flex; align-items: center; gap: 6px; }
+
+.header-nav-link {
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  border: 1.5px solid transparent;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.header-nav-link:hover { color: var(--ink); background: var(--paper-well); }
+.header-nav-link.is-active { background: var(--pop-yellow); color: var(--ink); border-color: var(--border-ink); font-weight: 700; }
+
+.header-actions { display: flex; align-items: center; gap: 10px; }
+
+.main-public { flex: 1; padding-bottom: 72px; }
+
+.site-footer {
+  background: var(--paper-card);
+  color: var(--ink);
+  border-top: var(--border-brutal);
+  padding-block: 44px 36px;
+  margin-top: auto;
+}
+
+.footer-grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 36px; }
+.footer-links { display: flex; flex-direction: column; gap: 10px; font-size: 0.9rem; color: var(--ink-muted); font-weight: 500; }
+.footer-links a:hover { color: var(--brand-red); text-decoration: underline; }
+.mobile-dock { display: none; }
+
+/* --------------------------------------------------------------------------
+   RED ANIMATED HERO STAGE (Directly Inspired by the Red Video Reference!)
+   -------------------------------------------------------------------------- */
+.hero-red-stage {
+  background: radial-gradient(circle at 72% 45%, #F22D28 0%, #DF1E1A 52%, #B5120F 100%);
+  border-bottom: var(--border-brutal);
+  padding-block: 44px 52px;
+  color: #FFFFFF;
+  overflow: hidden;
+}
+
+.hero-red-grid {
+  display: grid;
+  grid-template-columns: 0.95fr 1.25fr;
+  gap: 36px;
+  align-items: center;
+}
+
+.hero-red-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.hero-red-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-hero);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: #FFFFFF;
+  text-shadow: 3px 3px 0 #141414;
+}
+
+.hero-red-highlight {
+  display: inline-block;
+  background: var(--pop-yellow);
+  color: var(--ink);
+  text-shadow: none;
+  padding: 2px 12px 4px;
+  border: var(--border-brutal);
+  border-radius: var(--radius-sm);
+  box-shadow: 4px 4px 0 var(--border-ink);
+  margin-top: 4px;
+}
+
+.hero-red-sub {
+  font-size: 1.04rem;
+  line-height: 1.6;
+  color: #FFF2F0;
+  max-width: 44ch;
+}
+
+/* 3 Synchronized Animated Phone Screens (Video Reference Composition) */
+.video-tri-screens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: center;
+}
+
+.hero-stage-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+/* Category Discovery Strip directly under Red Stage */
+.hero-category-band {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  border: var(--border-brutal);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-brutal-sm);
+  background: var(--paper-card);
+}
+
+.hero-band-label {
+  background: var(--ink);
+  color: #FFFFFF;
+  padding: 15px 18px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-right: var(--border-brutal);
+}
+
+.hero-band-items { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.hero-band-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px 14px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+  border-right: 1px solid var(--border-line);
+  transition: background-color 0.12s ease;
+}
+
+.hero-band-link:last-child { border-right: none; }
+.hero-band-link:hover { background: var(--pop-yellow); }
+
+/* Playful Gamified "Cara Kerja" Strip (Inspired by Media_1796609388545_888da7b3.jpg) */
+.steps-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.pillars-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.foodcourt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.collectible-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+
+.store-split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
+.checkout-split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr); gap: 32px; align-items: start; }
+.sticky-aside { position: sticky; top: calc(var(--header-h) + 20px); }
+
+/* --------------------------------------------------------------------------
+   AUTH SPLIT PAGE
+   -------------------------------------------------------------------------- */
+.auth-split { display: grid; grid-template-columns: 0.95fr 1.05fr; gap: 32px; align-items: stretch; max-width: 1000px; margin: 28px auto; }
+
+.auth-cobalt-pane {
+  background: var(--brand-red);
+  color: #FFFFFF;
+  border-radius: var(--radius-xl);
+  padding: 40px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  border: var(--border-brutal);
+  box-shadow: var(--shadow-brutal-md);
+}
+
+/* --------------------------------------------------------------------------
+   2. MERCHANT SHELL
+   -------------------------------------------------------------------------- */
+.merchant-shell { min-height: 100vh; display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
+
+.merchant-sidebar {
+  background: var(--navy-rail);
+  color: #F4EFE4;
+  padding: 22px 16px;
+  border-right: var(--border-brutal);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.merchant-nav { display: flex; flex-direction: column; gap: 6px; }
+
+.merchant-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #D2D0CA;
+  border: 1.5px solid transparent;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.merchant-nav-link:hover { background: rgba(255, 255, 255, 0.09); color: #FFFFFF; }
+.merchant-nav-link.is-active { background: var(--pop-yellow); color: var(--ink); border-color: var(--border-ink); font-weight: 700; }
+
+.merchant-main { min-width: 0; display: flex; flex-direction: column; }
+
+.merchant-topbar {
+  min-height: var(--header-h);
+  height: auto;
+  background: var(--paper-card);
+  border-bottom: var(--border-brutal);
+  padding: 12px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.merchant-content { padding: 28px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
+.kpi-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.kpi-grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.merchant-2col { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr); gap: 22px; align-items: start; }
+.products-split { display: grid; grid-template-columns: minmax(0, 1.35fr) 360px; gap: 24px; align-items: start; }
+.kanban-board { display: grid; grid-template-columns: repeat(4, minmax(235px, 1fr)); gap: 16px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
+.kanban-mobile-tabs { display: none; }
+.settings-split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 24px; align-items: start; }
+.simulation-split { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; align-items: start; }
+
+/* --------------------------------------------------------------------------
+   3. CASHIER / POS SHELL & 4. ADMIN SHELL
+   -------------------------------------------------------------------------- */
+.pos-shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-bg); }
+.pos-topbar { background: var(--navy-rail); color: #FFFFFF; min-height: 62px; padding: 10px 24px; border-bottom: var(--border-brutal); display: flex; align-items: center; justify-content: space-between; gap: 12px 14px; flex-wrap: wrap; }
+.pos-workspace { flex: 1; display: grid; grid-template-columns: minmax(0, 1.45fr) 380px; gap: 22px; padding: 22px 24px; align-items: start; min-width: 0; }
+.pos-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(162px, 1fr)); gap: 14px; }
+
+.admin-shell { min-height: 100vh; display: flex; flex-direction: column; min-width: 0; }
+.admin-topbar { background: var(--navy-rail); color: #FFFFFF; min-height: 62px; height: auto; padding: 12px 28px; border-bottom: var(--border-brutal); display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.admin-split { display: grid; grid-template-columns: minmax(0, 1.35fr) 390px; gap: 24px; align-items: start; }
+
+.account-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS (1440 x 900 Desktop | 393 x 852 Mobile)
+   ========================================================================== */
+.mobile-only-btn { display: none; }
+
+@media (max-width: 1120px) {
+  .hero-red-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .collectible-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-grid-4, .kpi-grid-5, .pillars-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .products-split, .simulation-split, .settings-split, .merchant-2col, .pos-workspace, .admin-split, .store-split, .checkout-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sticky-aside { position: static; }
+}
+
+@media (max-width: 860px) {
+  .container { padding-inline: 20px; }
+  .mobile-only-btn { display: inline-flex; }
+  .auth-split, .footer-grid, .steps-3, .foodcourt-grid, .hero-category-band { grid-template-columns: minmax(0, 1fr); }
+  .hero-band-label { border-right: none; border-bottom: var(--border-brutal); }
+  .hero-band-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-band-link { border-bottom: 1px solid var(--border-line); }
+  .merchant-shell { grid-template-columns: minmax(0, 1fr); }
+  .merchant-sidebar { display: none; }
+  .merchant-sidebar.is-open { display: flex; position: fixed; inset: 0 auto 0 0; width: 274px; z-index: 60; box-shadow: var(--shadow-float); }
+  .header-nav { display: none; }
+  .main-public, .admin-shell .page-section { padding-bottom: 104px; }
+  .kanban-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .kanban-mobile-tab {
+    padding: 8px 6px;
+    border-radius: var(--radius-sm);
+    border: 1.75px solid var(--border-ink);
+    background: var(--paper-card);
+    color: var(--ink);
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    text-align: center;
+    box-shadow: 2px 2px 0 var(--border-ink);
+  }
+  .kanban-mobile-tab.is-active { background: var(--pop-yellow); }
+  .kanban-board {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: visible;
+  }
+  .kanban-col { display: none; }
+  .kanban-col.is-mobile-active { display: flex; }
+  .mobile-dock {
+    display: flex;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 50;
+    background: var(--paper-card);
+    border: var(--border-brutal);
+    border-radius: var(--radius-lg);
+    padding: 6px;
+    box-shadow: var(--shadow-brutal-sm);
+    justify-content: space-around;
+    align-items: center;
+    gap: 4px;
+  }
+  .mobile-dock-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 7px 4px;
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    border: 1.5px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mobile-dock-btn.is-active { background: var(--pop-yellow); color: var(--ink); border-color: var(--border-ink); }
+}
+
+@media (max-width: 640px) {
+  .container { padding-inline: 16px; }
+  .site-header { height: 60px; }
+  .site-header-inner { gap: 8px; }
+  .brand-link { font-size: 1.02rem; gap: 7px; }
+  .brand-mark { width: 30px; height: 30px; }
+  .header-actions { gap: 5px; min-width: 0; }
+  .header-actions .btn { padding: 5px 10px; font-size: 0.76rem; min-height: 34px; gap: 4px; }
+  .header-cart-btn, .header-role-label { display: none; }
+  .page-section { padding-block: 24px; }
+  .stack-xl { gap: 38px; }
+  .paper-panel { padding: 18px; }
+  .auth-cobalt-pane { padding: 24px 20px; }
+  .hero-red-stage { padding-block: 26px 32px; }
+  /* On Mobile, show ONLY the active animated showcase screen cleanly at readable scale! */
+  .video-tri-screens {
+    grid-template-columns: 1fr;
+    max-width: 310px;
+    margin: 0 auto;
+  }
+  .collectible-grid { grid-template-columns: 1fr; gap: 20px; }
+  .menu-grid { grid-template-columns: 1fr; gap: 12px; }
+  .merchant-content { padding: 18px 16px 104px; }
+  .merchant-topbar, .admin-topbar, .pos-topbar { padding: 10px 16px; }
+  .pos-workspace { padding: 16px 16px 40px; }
+  .kpi-grid-4, .kpi-grid-5 { grid-template-columns: 1fr 1fr; }
+}
