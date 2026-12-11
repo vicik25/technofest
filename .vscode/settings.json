@@ -1,3 +1,0 @@
-{
-  "deno.enablePaths": ["backend/supabase/functions"]
-}
