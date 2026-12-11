@@ -867,7 +867,7 @@ export function renderAuthPage({ mode = 'login', defaultRole = 'customer', redir
             </p>
           </div>
 
-          <div class="stack-sm" style="border-top:1.5px solid rgba(255,255,255,0.28);padding-top:18px;">
+          <div class="stack-sm" data-demo-only style="border-top:1.5px solid rgba(255,255,255,0.28);padding-top:18px;">
             <strong style="font-size:0.86rem;color:var(--pop-yellow);">Coba Cepat Peran Demo (Preview Tanpa Backend):</strong>
             <div class="row-wrap">
               <button type="button" class="btn btn-sm btn-yellow" data-action="demo-login" data-role="customer">Masuk Pelanggan (Rina)</button>
@@ -1152,7 +1152,7 @@ export function renderAccountPage() {
           </div>
         </div>
 
-        <div class="paper-panel paper-panel-accent-red stack-md">
+        <div class="paper-panel paper-panel-accent-red stack-md" data-demo-only>
           <div>
             <span class="manga-chapter-kicker"><span class="manga-chapter-num">PREVIEW DEMO</span> GANTI PERAN UJI</span>
             <h2 class="font-display" style="font-size:1.2rem;">Beralih Cepat Antar Peran</h2>

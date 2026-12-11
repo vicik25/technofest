@@ -19,7 +19,8 @@ backend/
 │   ├── 13_seed_payment.sql      data dummy pembayaran
 │   ├── 14_security_hardening.sql perbaikan keamanan guard trigger & webhook
 │   ├── 15_owner_upgrade.sql     naikkan akun menjadi pemilik sebelum setup toko
-│   └── 16_admin_ops_payment_timeout_push.sql admin, tenggat bayar, antrean FCM
+│   ├── 16_admin_ops_payment_timeout_push.sql admin, tenggat bayar, antrean FCM
+│   └── 17_atomic_product_costs.sql simpan produk dan HPP dalam satu transaksi
 ├── supabase/functions/send-fcm/ Edge Function pengirim push FCM
 ├── api.js                       pintu masuk tunggal untuk frontend
 ├── api/                         modul klien per area tanggung jawab
@@ -42,16 +43,27 @@ backend/
 
 1. Buat proyek Supabase. Di **Authentication → Providers → Email**, matikan
    **Confirm email** (login memakai email semu `62xxx@lapakkita.app` tanpa OTP).
-2. Buka SQL Editor, jalankan `01` sampai `16` **berurutan**.
+2. Buka SQL Editor, jalankan `01` sampai `15`, lalu
+   `16_admin_ops_payment_timeout_push.sql` dan `17_atomic_product_costs.sql`.
+   `16_disable_foodcourt_tables.sql` adalah perubahan opsional terpisah yang
+   menonaktifkan meja foodcourt; jalankan hanya jika memang diinginkan.
 3. Salin `config.example.js` menjadi `config.js`, lalu isi `url` dan `anonKey`.
    File `config.js` sudah diabaikan Git.
 4. Akun dummy: sandi `password123`, PIN kasir `1234`.
 
+Untuk production, jangan memasukkan akun dan transaksi contoh dari
+`06_realtime_and_seed.sql` atau `13_seed_payment.sql`. File 06 juga mengatur
+publikasi Realtime, jadi terapkan bagian publikasinya tanpa bagian seed.
+Skrip 17 wajib dijalankan sebelum memakai frontend yang menggunakan RPC
+`save_product_with_cost`.
+
 ## Menjalankan frontend mode live
 
-`frontend/index.html` menyalakan `window.FINDINEER_USE_SUPABASE`. Frontend akan
-memuat `backend/api.js`; bila `backend/config.js` tidak ada, otomatis kembali ke
-database demo `localStorage`.
+`frontend/index.html` menyalakan `window.FINDINEER_USE_SUPABASE` dan
+`window.FINDINEER_ALLOW_DEMO_FALLBACK = false`. Frontend akan memuat
+`backend/api.js`; bila koneksi Supabase gagal, aplikasi menampilkan layar error
+dan tidak diam-diam menulis ke database demo `localStorage`. Untuk preview lokal
+yang memang ingin memakai data demo, ubah flag fallback tersebut menjadi `true`.
 
 Jalankan server statis dari **root repo** (bukan dari folder `frontend/`) agar
 `/backend/config.js` ikut tersaji:
@@ -61,10 +73,9 @@ python -m http.server 8000
 # buka http://localhost:8000/frontend/
 ```
 
-Tahap live saat ini: auth, marketplace, pesanan, pembayaran/bukti bayar, POS,
-dashboard pemilik, laporan/biaya, notifikasi, dan modul admin sudah memakai
-Supabase. Data demo hanya dipakai bila `backend/config.js` tidak ada atau
-koneksi Supabase gagal.
+Mode live mencakup auth, marketplace, pesanan, pembayaran/bukti bayar, POS,
+dashboard pemilik, laporan/biaya, notifikasi, dan modul admin. Data demo hanya
+dipakai saat mode Supabase dimatikan atau fallback diaktifkan secara eksplisit.
 
 > **Migrasi 16 wajib dijalankan setelah migrasi 15.** Sebelum itu, aksi admin
 > (verifikasi toko, moderasi ulasan, foodcourt), pengingat tenggat bayar, dan

@@ -23,12 +23,6 @@
 import { getState, notifyState, persistActiveVenueBooking, persistSession } from './state.js';
 import { isStoreOpenNow } from './utils.js';
 
-const DEMO_ACCOUNTS = {
-  customer: { noWa: '6281300000001', password: 'password123' },
-  owner: { noWa: '6281200000001', password: 'password123' },
-  admin: { noWa: '6281100000001', password: 'password123' },
-};
-
 const live = {
   enabled: false,
   ready: false,
@@ -273,7 +267,7 @@ export async function bootstrapLive() {
     startRealtime();
     return true;
   } catch (err) {
-    console.warn('[live] Supabase tidak aktif, memakai data demo:', err);
+    console.warn('[live] gagal menyiapkan koneksi Supabase:', err);
     live.enabled = false;
     live.ready = true;
     live.error = err;
@@ -332,12 +326,6 @@ export async function liveSignOut() {
   clearUserData();
   syncLocalSession(null);
   hydrateLocalDb();
-}
-
-export async function liveDemoLogin(role) {
-  const account = DEMO_ACCOUNTS[role];
-  if (!account) throw new Error('Akun demo tidak ditemukan.');
-  return liveSignIn(account);
 }
 
 export async function liveRegisterOrUpdateStore(input) {
@@ -413,6 +401,7 @@ export async function liveRegisterOrUpdateStore(input) {
   }
 
   // Sinkronkan baris `store_tables` untuk toko mandiri (non-foodcourt)
+  let tableSyncError = null;
   try {
     const syncedTables = await live.api.syncStoreTables(store.id, {
       enabled: Boolean(!store.venue_id && store.pakai_nomor_meja),
@@ -421,6 +410,7 @@ export async function liveRegisterOrUpdateStore(input) {
     live.tablesByStore.set(store.id, (syncedTables || []).map(mapTable));
   } catch (err) {
     console.warn('[live] gagal menyelaraskan meja toko', store.id, err);
+    tableSyncError = err;
   }
 
   live.profile = { ...live.profile, store };
@@ -443,6 +433,11 @@ export async function liveRegisterOrUpdateStore(input) {
   }
   hydrateLocalDb();
   notifyState();
+
+  if (tableSyncError) {
+    const detail = tableSyncError instanceof Error ? tableSyncError.message : String(tableSyncError);
+    throw new Error(`Toko berhasil disimpan, tetapi sinkronisasi meja gagal: ${detail}`);
+  }
 
   return store;
 }
@@ -1157,6 +1152,21 @@ export async function liveMarkAllNotificationsRead() {
   live.notifications = live.notifications.map((n) =>
     n.user_id === live.profile.id ? { ...n, sudah_dibaca: true } : n
   );
+  hydrateLocalDb();
+  notifyState();
+}
+
+export async function liveMarkNotificationRead(notificationId) {
+  if (!live.profile) throw new Error('Silakan masuk terlebih dahulu.');
+
+  await live.api.markNotificationRead(notificationId);
+  live.notifications = live.notifications.map((notification) =>
+    notification.id === notificationId && notification.user_id === live.profile.id
+      ? { ...notification, sudah_dibaca: true }
+      : notification
+  );
+  hydrateLocalDb();
+  notifyState();
 }
 
 // ==========================================================================

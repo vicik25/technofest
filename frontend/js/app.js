@@ -31,6 +31,7 @@ import {
   getStoreReport,
   lockPosModeWithOwnerPassword,
   markAllNotificationsRead,
+  markNotificationRead,
   prepareStoreReport,
   registerOrUpdateOwnerStore,
   rejectPaymentProof,
@@ -49,7 +50,7 @@ import {
   uploadPaymentProof,
   verifyStorePin,
 } from './apiAdapter.js';
-import { bootstrapLive } from './liveBackend.js';
+import { bootstrapLive, isLive } from './liveBackend.js';
 import { registerPushNotifications } from './push.js';
 import {
   PAYMENT_METHOD_LABELS,
@@ -197,6 +198,7 @@ function renderApp() {
 
   preserveFocusAroundRender(() => {
     appEl.innerHTML = html;
+    removeLiveDemoControls(appEl);
     if (prevRoute !== path) {
       const target = appEl.querySelector('.main-public, .merchant-content, .pos-workspace, .admin-shell .page-section');
       if (target) target.classList.add('page-enter');
@@ -210,6 +212,19 @@ function renderApp() {
   }
 }
 
+function removeLiveDemoControls(root) {
+  if (!isLive() || !root) return;
+
+  root.querySelectorAll('[data-demo-only]').forEach((section) => section.remove());
+  root
+    .querySelectorAll('[data-action="demo-login"], [data-action="open-demo-switcher"], [data-action="reset-demo-data"]')
+    .forEach((control) => {
+      const row = control.closest('.row-wrap');
+      control.remove();
+      if (row && !row.querySelector('button, a, input, select, textarea')) row.remove();
+    });
+}
+
 // ==========================================================================
 // MODALS
 // ==========================================================================
@@ -221,6 +236,7 @@ function openModal(innerHtml) {
       <div class="modal-card">${innerHtml}</div>
     </div>
   `;
+  removeLiveDemoControls(root);
 }
 
 function closeModal() {
@@ -301,7 +317,7 @@ function showAccountMenuModal() {
       <a href="#/orders" class="btn btn-outline" data-action="close-modal">Riwayat Pesanan Saya</a>
       <button type="button" class="btn btn-danger-outline" data-action="logout">Keluar dari Akun</button>
     </div>
-    <div style="border-top:1px solid var(--border-line);padding-top:12px;" class="stack-sm">
+    <div data-demo-only style="border-top:1px solid var(--border-line);padding-top:12px;" class="stack-sm">
       <strong style="font-size:0.84rem;">Ganti Cepat Akun Demo (Preview):</strong>
       <div class="row-wrap">
         <button type="button" class="btn btn-sm btn-outline" data-action="demo-login" data-role="customer" data-redirect="/kedai">Pelanggan (Rina)</button>
@@ -314,12 +330,15 @@ function showAccountMenuModal() {
 
 async function showNotificationsModal() {
   const notifs = fetchNotifications();
-  await markAllNotificationsRead();
+  const unreadCount = notifs.filter((notification) => !notification.sudah_dibaca).length;
 
   openModal(`
     <div class="row-between">
       <h2 class="font-display" style="font-size:1.25rem;color:var(--cobalt-deep);">Notifikasi</h2>
-      <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Tutup</button>
+      <div class="row-wrap">
+        ${unreadCount ? '<button type="button" class="btn btn-sm btn-outline" data-action="mark-all-notifications-read">Tandai semua dibaca</button>' : ''}
+        <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Tutup</button>
+      </div>
     </div>
     ${
       notifs.length > 0
@@ -334,6 +353,9 @@ async function showNotificationsModal() {
                   <span class="text-soft" style="font-size:0.74rem;">${escapeHtml(formatDateTimeId(n.created_at))}</span>
                 </div>
                 <p class="text-muted" style="font-size:0.84rem;">${escapeHtml(n.isi)}</p>
+                ${n.sudah_dibaca
+                  ? '<span class="text-soft" style="font-size:0.74rem;">Sudah dibaca</span>'
+                  : `<button type="button" class="btn btn-sm btn-outline" data-action="mark-notification-read" data-notification-id="${escapeHtml(n.id)}">Tandai dibaca</button>`}
               </div>
             `
               )
@@ -533,9 +555,10 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'open-demo-switcher') {
+      if (isLive()) throw new Error('Akun demo dinonaktifkan saat Supabase live digunakan.');
       event.preventDefault();
       openModal(`
-        <div class="row-between">
+        <div class="row-between" data-demo-only>
           <h2 class="font-display" style="font-size:1.25rem;color:var(--cobalt-deep);">Pilih Akun Demo</h2>
           <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Tutup</button>
         </div>
@@ -550,6 +573,7 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'reset-demo-data') {
+      if (isLive()) throw new Error('Reset data demo tidak tersedia saat Supabase live digunakan.');
       event.preventDefault();
       resetDemoDatabase();
       addToast('Data simulasi dikembalikan ke kondisi awal.', 'ok');
@@ -558,6 +582,7 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'demo-login') {
+      if (isLive()) throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
       const profile = await demoQuickLogin(el.dataset.role);
       closeModal();
       addToast(`Masuk sebagai ${profile.nama} (${profile.role})`, 'ok');
@@ -574,6 +599,18 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'open-notifications') {
+      await showNotificationsModal();
+      renderApp();
+      return;
+    }
+    if (action === 'mark-notification-read') {
+      await markNotificationRead(el.dataset.notificationId);
+      await showNotificationsModal();
+      renderApp();
+      return;
+    }
+    if (action === 'mark-all-notifications-read') {
+      await markAllNotificationsRead();
       await showNotificationsModal();
       renderApp();
       return;
@@ -993,7 +1030,7 @@ async function handleActionClick(el, event) {
           <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Batal</button>
         </div>
         <form id="pos-exit-form" class="stack-md">
-          <p class="text-muted" style="font-size:0.86rem;">Masukkan <strong>kata sandi pemilik</strong> untuk keluar dari Mode Kasir (kata sandi demo: <code>password123</code>).</p>
+          <p class="text-muted" style="font-size:0.86rem;">Masukkan <strong>kata sandi pemilik</strong> untuk keluar dari Mode Kasir.</p>
           <input name="password" type="password" class="input" placeholder="Kata sandi pemilik" required autofocus />
           <button type="submit" class="btn btn-primary btn-block">Verifikasi &amp; Buka Dashboard</button>
         </form>
@@ -1632,11 +1669,21 @@ function renderBootScreen(message) {
 
 async function init() {
   const wantsLive = typeof window !== 'undefined' && Boolean(window.FINDINEER_USE_SUPABASE);
+  const allowDemoFallback =
+    typeof window !== 'undefined' && window.FINDINEER_ALLOW_DEMO_FALLBACK === true;
   if (wantsLive) renderBootScreen('Menyambungkan ke Supabase…');
 
   const liveOk = await bootstrapLive();
   if (wantsLive) {
-    BACKEND_INTEGRATION_STATUS.mode = liveOk ? 'live-supabase' : 'frontend-demo';
+    BACKEND_INTEGRATION_STATUS.mode = liveOk
+      ? 'live-supabase'
+      : allowDemoFallback
+        ? 'frontend-demo'
+        : 'backend-unavailable';
+    if (!liveOk && !allowDemoFallback) {
+      renderBootScreen('Tidak dapat tersambung ke Supabase. Periksa konfigurasi dan status backend, lalu muat ulang halaman.');
+      return;
+    }
     if (!liveOk) addToast('Gagal menyambung Supabase. Memakai data demo.', 'err');
   }
 

@@ -1,16 +1,6 @@
 /**
- * apiAdapter.js — Frontend Integration Contract matching backend/api.js
- *
- * INTEGRATION POINT FOR SUPABASE BACKEND:
- * When the `backend` branch (`backend/api.js`, `backend/supabaseClient.js`, and
- * `backend/config.js`) is merged into the repository and `window.FINDINEER_USE_SUPABASE = true`,
- * each exported function in this module routes directly to the matching RPC / table
- * call in `../backend/api.js`.
- *
- * While running frontend-only on `main` (where `backend/` is not yet populated),
- * this adapter executes deterministic local state mutations in `state.db` with the
- * exact same business rules, validations, stock transactions, table collision checks,
- * queue numbering, payment states, HPP profit reports, and role restrictions.
+ * Routes application operations to Supabase in live mode and local demo state
+ * only when Supabase mode is explicitly disabled or demo fallback is enabled.
  */
 
 import { getState, persistDb, persistSession, persistCart, persistActiveVenueBooking } from './state.js';
@@ -47,10 +37,10 @@ import {
   liveCreateExpense,
   liveCreateOrder,
   liveCreatePosOrder,
-  liveDemoLogin,
   liveEnsureReport,
   liveLockPosWithOwnerPassword,
   liveMarkAllNotificationsRead,
+  liveMarkNotificationRead,
   liveRegisterOrUpdateStore,
   liveRejectPaymentProof,
   liveRunExpiry,
@@ -132,7 +122,9 @@ export async function signInWithWa({ noWa, password }) {
 }
 
 export async function demoQuickLogin(role) {
-  if (isLive()) return liveDemoLogin(role);
+  if (isLive()) {
+    throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
+  }
   const state = getState();
   const target = state.db.profiles.find((p) => p.role === role);
   if (!target) throw new Error('Akun demo tidak ditemukan.');
@@ -1578,6 +1570,24 @@ export async function markAllNotificationsRead() {
     if (n.user_id === profile.id) n.sudah_dibaca = true;
   }
   persistDb();
+}
+
+export async function markNotificationRead(notificationId) {
+  if (!notificationId) throw new Error('Notifikasi tidak valid.');
+  if (isLive()) return liveMarkNotificationRead(notificationId);
+
+  const state = getState();
+  const profile = getCurrentProfile();
+  if (!profile) throw new Error('Silakan masuk terlebih dahulu.');
+
+  const notification = state.db.notifications.find(
+    (item) => item.id === notificationId && item.user_id === profile.id
+  );
+  if (!notification) return false;
+
+  notification.sudah_dibaca = true;
+  persistDb();
+  return true;
 }
 
 // ============================================================================
