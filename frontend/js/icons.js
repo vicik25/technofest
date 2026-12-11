@@ -1,6 +1,5 @@
 /**
- * icons.js — Minimalist line-art SVG UI icons matching References 3 & 4.
- * Strictly structural UI icons (no invented mascots or decorative blobs).
+ * icons.js — Structural SVG UI icons for FINDINEER.
  */
 
 const BASE = 'fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
@@ -24,6 +23,7 @@ export const ICONS = {
   starEmpty: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 2.5 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.5Z"/></svg>`,
   check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>`,
   menu: `<svg width="20" height="20" viewBox="0 0 24 24" ${BASE}><path d="M4 6h16M4 12h16M4 18h16"/></svg>`,
+  apps: `<svg width="18" height="18" viewBox="0 0 24 24" ${BASE}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
   arrowRight: `<svg width="16" height="16" viewBox="0 0 24 24" ${BASE}><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>`,
   upload: `<svg width="16" height="16" viewBox="0 0 24 24" ${BASE}><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/></svg>`,
   copy: `<svg width="15" height="15" viewBox="0 0 24 24" ${BASE}><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
@@ -36,7 +36,14 @@ export const ICONS = {
   box: `<svg width="18" height="18" viewBox="0 0 24 24" ${BASE}><path d="M4 7l8-4 8 4v10l-8 4-8-4V7Z"/><path d="m4 7 8 4 8-4M12 11v10"/></svg>`,
   shield: `<svg width="18" height="18" viewBox="0 0 24 24" ${BASE}><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3Z"/></svg>`,
   imageSlot: `<svg width="24" height="24" viewBox="0 0 24 24" ${BASE}><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-6 6-2-2-5 5"/></svg>`,
-  dexMark: `<svg width="15" height="15" viewBox="0 0 24 24" ${BASE}><circle cx="12" cy="12" r="9"/><path d="M3 12h6.5M14.5 12H21"/><circle cx="12" cy="12" r="2.5"/></svg>`,
+  trash: `<svg width="15" height="15" viewBox="0 0 24 24" ${BASE}><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>`,
+  eye: `<svg width="15" height="15" viewBox="0 0 24 24" ${BASE}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  refresh: `<svg width="15" height="15" viewBox="0 0 24 24" ${BASE}><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>`,
+  trendUp: `<svg width="16" height="16" viewBox="0 0 24 24" ${BASE}><path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>`,
+  heart: `<svg width="16" height="16" viewBox="0 0 24 24" ${BASE}><path d="M12 20.5s-7-4.5-9-9.2A5.2 5.2 0 0 1 12 6.8a5.2 5.2 0 0 1 9 4.5c-2 4.7-9 9.2-9 9.2Z"/></svg>`,
+  heartFilled: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7-4.5-9-9.2A5.2 5.2 0 0 1 12 6.8a5.2 5.2 0 0 1 9 4.5c-2 4.7-9 9.2-9 9.2Z"/></svg>`,
+  sun: `<svg width="17" height="17" viewBox="0 0 24 24" ${BASE}><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>`,
+  moon: `<svg width="17" height="17" viewBox="0 0 24 24" ${BASE}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
 };
 
 export function renderStars(rating = 0, darkBg = false) {
@@ -44,9 +51,9 @@ export function renderStars(rating = 0, darkBg = false) {
   let out = '';
   for (let i = 1; i <= 5; i++) {
     if (i <= rounded) {
-      out += `<span style="color:${darkBg ? '#FFF8D6' : '#E3A020'};display:inline-flex">${ICONS.starFilled}</span>`;
+      out += `<span style="color:${darkBg ? '#F5C94D' : '#C9820B'};display:inline-flex">${ICONS.starFilled}</span>`;
     } else {
-      out += `<span style="color:${darkBg ? 'rgba(255,255,255,0.55)' : '#B8C0D0'};display:inline-flex">${ICONS.starEmpty}</span>`;
+      out += `<span style="color:${darkBg ? 'rgba(255,243,223,0.45)' : '#B9AD9C'};display:inline-flex">${ICONS.starEmpty}</span>`;
     }
   }
   return out;

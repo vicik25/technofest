@@ -28,6 +28,19 @@ export async function registerPushToken(token, platform = 'web') {
   return data;
 }
 
+export async function unregisterPushToken(token) {
+  const session = await getSession();
+  if (!session?.user) return;
+
+  const { error } = await supabase
+    .from('push_tokens')
+    .delete()
+    .eq('user_id', session.user.id)
+    .eq('token', token);
+
+  if (error) throw error;
+}
+
 export async function fetchNotifications() {
   const session = await getSession();
   if (!session?.user) return [];
