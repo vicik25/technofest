@@ -69,9 +69,7 @@ const FORMAT_M = [
   0x5412 ^ 0x0000, // placeholder replaced below with exact 15-bit table
 ];
 
-const FORMAT_BITS_M = [
-  0x5412, 0x5125, 0x5e7c, 0x5b4b, 0x45f9, 0x40ce, 0x4f97, 0x4aa0,
-];
+const FORMAT_BITS_M = [0x5412, 0x5125, 0x5e7c, 0x5b4b, 0x45f9, 0x40ce, 0x4f97, 0x4aa0];
 // Wait: let's compute BCH(15,5) format bits dynamically so there is zero typo!
 function getFormatBits(mask) {
   const data = (0b00 << 3) | mask; // Level M = 00
@@ -85,7 +83,7 @@ function getFormatBits(mask) {
 
 function encodeBytes(text) {
   const encoder = new TextEncoder();
-  const raw = encoder.encode(String(text || 'FINDINEER'));
+  const raw = encoder.encode(String(text || "FINDINEER"));
   let ver = 1;
   while (ver <= 6 && raw.length + 2 > QR_SPECS[ver].totalData) {
     ver++;
@@ -242,18 +240,37 @@ export function generateQrMatrix(text) {
     const fmt = getFormatBits(mask);
     const bitAt = (pos) => (fmt >> pos) & 1; // pos 14 = MSB, pos 0 = LSB
     // Strip 1 (around top-left finder)
-    out[8][0] = bitAt(14); out[8][1] = bitAt(13); out[8][2] = bitAt(12);
-    out[8][3] = bitAt(11); out[8][4] = bitAt(10); out[8][5] = bitAt(9);
-    out[8][7] = bitAt(8);  out[8][8] = bitAt(7);  out[7][8] = bitAt(6);
-    out[5][8] = bitAt(5);  out[4][8] = bitAt(4);  out[3][8] = bitAt(3);
-    out[2][8] = bitAt(2);  out[1][8] = bitAt(1);  out[0][8] = bitAt(0);
+    out[8][0] = bitAt(14);
+    out[8][1] = bitAt(13);
+    out[8][2] = bitAt(12);
+    out[8][3] = bitAt(11);
+    out[8][4] = bitAt(10);
+    out[8][5] = bitAt(9);
+    out[8][7] = bitAt(8);
+    out[8][8] = bitAt(7);
+    out[7][8] = bitAt(6);
+    out[5][8] = bitAt(5);
+    out[4][8] = bitAt(4);
+    out[3][8] = bitAt(3);
+    out[2][8] = bitAt(2);
+    out[1][8] = bitAt(1);
+    out[0][8] = bitAt(0);
     // Strip 2 (bottom-left vertical + top-right horizontal)
-    out[n - 1][8] = bitAt(14); out[n - 2][8] = bitAt(13); out[n - 3][8] = bitAt(12);
-    out[n - 4][8] = bitAt(11); out[n - 5][8] = bitAt(10); out[n - 6][8] = bitAt(9);
+    out[n - 1][8] = bitAt(14);
+    out[n - 2][8] = bitAt(13);
+    out[n - 3][8] = bitAt(12);
+    out[n - 4][8] = bitAt(11);
+    out[n - 5][8] = bitAt(10);
+    out[n - 6][8] = bitAt(9);
     out[n - 7][8] = bitAt(8);
-    out[8][n - 8] = bitAt(7); out[8][n - 7] = bitAt(6); out[8][n - 6] = bitAt(5);
-    out[8][n - 5] = bitAt(4); out[8][n - 4] = bitAt(3); out[8][n - 3] = bitAt(2);
-    out[8][n - 2] = bitAt(1); out[8][n - 1] = bitAt(0);
+    out[8][n - 8] = bitAt(7);
+    out[8][n - 7] = bitAt(6);
+    out[8][n - 6] = bitAt(5);
+    out[8][n - 5] = bitAt(4);
+    out[8][n - 4] = bitAt(3);
+    out[8][n - 3] = bitAt(2);
+    out[8][n - 2] = bitAt(1);
+    out[8][n - 1] = bitAt(0);
     return out;
   };
 
@@ -287,7 +304,7 @@ export function generateQrMatrix(text) {
   return bestMatrix;
 }
 
-export function renderQrSvg(text, { size = 180, fg = '#112452', bg = '#FFFFFF', label = 'QR Code' } = {}) {
+export function renderQrSvg(text, { size = 180, fg = "#112452", bg = "#FFFFFF", label = "QR Code" } = {}) {
   const matrix = generateQrMatrix(text);
   const n = matrix.length;
   const pad = 2;
@@ -300,7 +317,7 @@ export function renderQrSvg(text, { size = 180, fg = '#112452', bg = '#FFFFFF', 
       }
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${size}" height="${size}" role="img" aria-label="${label}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="${bg}"/>${rects.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${size}" height="${size}" role="img" aria-label="${label}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="${bg}"/>${rects.join("")}</svg>`;
 }
 
 export function renderQrDataUrl(text, options = {}) {

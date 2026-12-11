@@ -3,12 +3,12 @@
  * and Frontend Demo Database (until backend/api.js Supabase integration is connected).
  */
 
-import { createInitialDatabase } from './seedData.js';
+import { createInitialDatabase } from "./seedData.js";
 
-const STORAGE_DB_KEY = 'findineer_demo_db_v1';
-const STORAGE_CART_KEY = 'findineer_guest_cart_v1';
-const STORAGE_SESSION_KEY = 'findineer_session_v1';
-const STORAGE_BOOKING_KEY = 'findineer_active_foodcourt_booking_v1';
+const STORAGE_DB_KEY = "findineer_demo_db_v1";
+const STORAGE_CART_KEY = "findineer_guest_cart_v1";
+const STORAGE_SESSION_KEY = "findineer_session_v1";
+const STORAGE_BOOKING_KEY = "findineer_active_foodcourt_booking_v1";
 
 function loadJson(key, fallback) {
   try {
@@ -38,46 +38,46 @@ function initDb() {
   return fresh;
 }
 
-const initialCart = loadJson(STORAGE_CART_KEY, { storeId: null, storeName: '', storeSlug: '', items: [] });
+const initialCart = loadJson(STORAGE_CART_KEY, { storeId: null, storeName: "", storeSlug: "", items: [] });
 const initialSession = loadJson(STORAGE_SESSION_KEY, { userId: null, posUnlockedStoreId: null });
 const initialVenueBooking = loadJson(STORAGE_BOOKING_KEY, null);
 
 const state = {
-  route: '/',
+  route: "/",
   query: {},
   db: initDb(),
   cart: initialCart,
   session: initialSession,
   activeVenueBooking: initialVenueBooking,
   marketplaceFilter: {
-    search: '',
-    kategori: 'all',
+    search: "",
+    kategori: "all",
     openOnly: false,
-    sortBy: 'rating',
+    sortBy: "rating",
     page: 1,
     pageSize: 9,
   },
   ownerFilter: {
-    period: '7d',
-    source: 'all',
-    orderSource: 'all',
-    orderMode: 'all',
-    productSearch: '',
-    productFilter: 'all',
+    period: "7d",
+    source: "all",
+    orderSource: "all",
+    orderMode: "all",
+    productSearch: "",
+    productFilter: "all",
     selectedProductId: null,
     selectedOrderId: null,
-    mobileKanbanCol: 'placed',
+    mobileKanbanCol: "placed",
   },
-  adminTab: 'verification',
+  adminTab: "verification",
   adminSelectedStoreId: null,
-  posTab: 'register',
+  posTab: "register",
   posCart: {
     items: [],
-    modeLayanan: 'dine_in',
+    modeLayanan: "dine_in",
     tableId: null,
-    namaPelanggan: 'Pelanggan Kasir',
-    metodeBayar: 'tunai',
-    uangDiterima: '',
+    namaPelanggan: "Pelanggan Kasir",
+    metodeBayar: "tunai",
+    uangDiterima: "",
     confirmedDigital: false,
   },
   pushEnabled: false,
@@ -120,7 +120,7 @@ export function persistActiveVenueBooking(booking) {
 
 export function resetDemoDatabase() {
   state.db = createInitialDatabase();
-  state.cart = { storeId: null, storeName: '', storeSlug: '', items: [] };
+  state.cart = { storeId: null, storeName: "", storeSlug: "", items: [] };
   state.session = { userId: null, posUnlockedStoreId: null };
   state.activeVenueBooking = null;
   persistDb();
@@ -130,7 +130,7 @@ export function resetDemoDatabase() {
   notifyState();
 }
 
-export function addToast(message, variant = 'info') {
+export function addToast(message, variant = "info") {
   const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   state.toasts = [{ id, message, variant }];
   renderToasts();
@@ -141,11 +141,7 @@ export function addToast(message, variant = 'info') {
 }
 
 export function renderToasts() {
-  const root = document.getElementById('toast-root');
+  const root = document.getElementById("toast-root");
   if (!root) return;
-  root.innerHTML = state.toasts
-    .map(
-      (t) => `<div class="toast-item ${t.variant === 'err' ? 'is-err' : t.variant === 'ok' ? 'is-ok' : ''}" role="status">${t.message}</div>`
-    )
-    .join('');
+  root.innerHTML = state.toasts.map((t) => `<div class="toast-item ${t.variant === "err" ? "is-err" : t.variant === "ok" ? "is-ok" : ""}" role="status">${t.message}</div>`).join("");
 }

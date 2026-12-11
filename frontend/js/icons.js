@@ -41,12 +41,12 @@ export const ICONS = {
 
 export function renderStars(rating = 0, darkBg = false) {
   const rounded = Math.round(Number(rating) || 0);
-  let out = '';
+  let out = "";
   for (let i = 1; i <= 5; i++) {
     if (i <= rounded) {
-      out += `<span style="color:${darkBg ? '#FFF8D6' : '#E3A020'};display:inline-flex">${ICONS.starFilled}</span>`;
+      out += `<span style="color:${darkBg ? "#FFF8D6" : "#E3A020"};display:inline-flex">${ICONS.starFilled}</span>`;
     } else {
-      out += `<span style="color:${darkBg ? 'rgba(255,255,255,0.55)' : '#B8C0D0'};display:inline-flex">${ICONS.starEmpty}</span>`;
+      out += `<span style="color:${darkBg ? "rgba(255,255,255,0.55)" : "#B8C0D0"};display:inline-flex">${ICONS.starEmpty}</span>`;
     }
   }
   return out;

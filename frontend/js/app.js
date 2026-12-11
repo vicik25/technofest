@@ -2,15 +2,9 @@
  * app.js — Application Router, Event Orchestration, and Modals for FINDINEER.
  */
 
-import { ICONS } from './icons.js';
-import { renderQrSvg } from './qr.js';
-import {
-  addToast,
-  getState,
-  notifyState,
-  resetDemoDatabase,
-  subscribe,
-} from './state.js';
+import { ICONS } from "./icons.js";
+import { renderQrSvg } from "./qr.js";
+import { addToast, getState, notifyState, resetDemoDatabase, subscribe } from "./state.js";
 import {
   BACKEND_INTEGRATION_STATUS,
   addToCart,
@@ -48,18 +42,10 @@ import {
   updateOrderStatus,
   uploadPaymentProof,
   verifyStorePin,
-} from './apiAdapter.js';
-import { bootstrapLive } from './liveBackend.js';
-import { registerPushNotifications } from './push.js';
-import {
-  PAYMENT_METHOD_LABELS,
-  buildWhatsAppLink,
-  escapeHtml,
-  formatDateTimeId,
-  formatRupiah,
-  playNotificationChime,
-  processImageUpload,
-} from './utils.js';
+} from "./apiAdapter.js";
+import { bootstrapLive } from "./liveBackend.js";
+import { registerPushNotifications } from "./push.js";
+import { PAYMENT_METHOD_LABELS, buildWhatsAppLink, escapeHtml, formatDateTimeId, formatRupiah, playNotificationChime, processImageUpload } from "./utils.js";
 import {
   heroStageState,
   renderAccountPage,
@@ -69,8 +55,8 @@ import {
   renderMarketplacePage,
   renderStoreDetailPage,
   renderVenuePage,
-} from './views/publicViews.js';
-import { buildTimeIsoFromToday, checkoutDraft, renderCheckoutPage, renderOrdersPage } from './views/checkoutOrdersViews.js';
+} from "./views/publicViews.js";
+import { buildTimeIsoFromToday, checkoutDraft, renderCheckoutPage, renderOrdersPage } from "./views/checkoutOrdersViews.js";
 import {
   productFormDraft,
   renderOwnerDashboard,
@@ -84,27 +70,27 @@ import {
   settingsDraft,
   setupDraft,
   simulationDraft,
-} from './views/ownerViews.js';
-import { adminVenueDraft, posFilterDraft, renderAdminPage, renderPosPage } from './views/posAdminViews.js';
+} from "./views/ownerViews.js";
+import { adminVenueDraft, posFilterDraft, renderAdminPage, renderPosPage } from "./views/posAdminViews.js";
 
 const uiState = {
-  venueCat: 'all',
-  storeTab: 'menu',
-  storeMenuCat: 'all',
-  ordersTab: 'active',
+  venueCat: "all",
+  storeTab: "menu",
+  storeMenuCat: "all",
+  ordersTab: "active",
   openReviewOrderId: null,
 };
 
 function parseRoute() {
-  let raw = window.location.hash ? window.location.hash.slice(1) : '/';
-  if (!raw.startsWith('/')) raw = '/' + raw;
-  const [pathPart, queryPart = ''] = raw.split('?');
+  let raw = window.location.hash ? window.location.hash.slice(1) : "/";
+  if (!raw.startsWith("/")) raw = "/" + raw;
+  const [pathPart, queryPart = ""] = raw.split("?");
   const params = Object.fromEntries(new URLSearchParams(queryPart).entries());
-  return { path: pathPart || '/', params };
+  return { path: pathPart || "/", params };
 }
 
 export function navigate(hashRoute) {
-  const target = hashRoute.startsWith('#') ? hashRoute : `#${hashRoute}`;
+  const target = hashRoute.startsWith("#") ? hashRoute : `#${hashRoute}`;
   if (window.location.hash === target) {
     renderApp();
   } else {
@@ -114,9 +100,9 @@ export function navigate(hashRoute) {
 
 function preserveFocusAroundRender(renderFn) {
   const active = document.activeElement;
-  const activeId = active?.id || '';
-  const selStart = typeof active?.selectionStart === 'number' ? active.selectionStart : null;
-  const selEnd = typeof active?.selectionEnd === 'number' ? active.selectionEnd : null;
+  const activeId = active?.id || "";
+  const selStart = typeof active?.selectionStart === "number" ? active.selectionStart : null;
+  const selEnd = typeof active?.selectionEnd === "number" ? active.selectionEnd : null;
 
   renderFn();
 
@@ -124,7 +110,7 @@ function preserveFocusAroundRender(renderFn) {
     const nextEl = document.getElementById(activeId);
     if (nextEl) {
       nextEl.focus({ preventScroll: true });
-      if (selStart !== null && typeof nextEl.setSelectionRange === 'function') {
+      if (selStart !== null && typeof nextEl.setSelectionRange === "function") {
         try {
           nextEl.setSelectionRange(selStart, selEnd);
         } catch {
@@ -136,7 +122,7 @@ function preserveFocusAroundRender(renderFn) {
 }
 
 function renderApp() {
-  const appEl = document.getElementById('app');
+  const appEl = document.getElementById("app");
   if (!appEl) return;
 
   const { path, params } = parseRoute();
@@ -144,52 +130,52 @@ function renderApp() {
   const prevRoute = state.route;
   state.route = path;
   state.query = params;
-  if (prevRoute && prevRoute !== path && !params.section && typeof window.scrollTo === 'function') {
+  if (prevRoute && prevRoute !== path && !params.section && typeof window.scrollTo === "function") {
     window.scrollTo(0, 0);
   }
 
-  let html = '';
-  if (path === '/' || path === '') {
+  let html = "";
+  if (path === "/" || path === "") {
     html = renderLandingPage();
-  } else if (path === '/kedai') {
+  } else if (path === "/kedai") {
     html = renderMarketplacePage();
-  } else if (path.startsWith('/venue/')) {
-    const slug = path.slice('/venue/'.length);
+  } else if (path.startsWith("/venue/")) {
+    const slug = path.slice("/venue/".length);
     html = renderVenuePage(slug, uiState.venueCat);
-  } else if (path.startsWith('/store/')) {
-    const slug = path.slice('/store/'.length);
+  } else if (path.startsWith("/store/")) {
+    const slug = path.slice("/store/".length);
     html = renderStoreDetailPage(slug, { tab: uiState.storeTab, menuCat: uiState.storeMenuCat });
-  } else if (path === '/login') {
-    html = renderAuthPage({ mode: 'login', redirectTo: params.redirect || '' });
-  } else if (path === '/register') {
+  } else if (path === "/login") {
+    html = renderAuthPage({ mode: "login", redirectTo: params.redirect || "" });
+  } else if (path === "/register") {
     html = renderAuthPage({
-      mode: 'register',
-      defaultRole: params.role === 'owner' ? 'owner' : 'customer',
-      redirectTo: params.redirect || '',
+      mode: "register",
+      defaultRole: params.role === "owner" ? "owner" : "customer",
+      redirectTo: params.redirect || "",
     });
-  } else if (path === '/account') {
+  } else if (path === "/account") {
     html = renderAccountPage();
-  } else if (path === '/checkout') {
+  } else if (path === "/checkout") {
     html = renderCheckoutPage();
-  } else if (path === '/orders') {
+  } else if (path === "/orders") {
     html = renderOrdersPage({ tab: uiState.ordersTab, openReviewOrderId: uiState.openReviewOrderId });
-  } else if (path === '/owner/setup') {
+  } else if (path === "/owner/setup") {
     html = renderOwnerSetupPage();
-  } else if (path === '/owner/dashboard') {
+  } else if (path === "/owner/dashboard") {
     html = renderOwnerDashboard();
-  } else if (path === '/owner/products') {
+  } else if (path === "/owner/products") {
     html = renderOwnerProducts();
-  } else if (path === '/owner/orders') {
+  } else if (path === "/owner/orders") {
     html = renderOwnerOrders();
-  } else if (path === '/owner/settings') {
+  } else if (path === "/owner/settings") {
     html = renderOwnerSettings();
-  } else if (path === '/owner/reports') {
+  } else if (path === "/owner/reports") {
     html = renderOwnerReports();
-  } else if (path === '/owner/simulation') {
+  } else if (path === "/owner/simulation") {
     html = renderOwnerSimulation();
-  } else if (path === '/pos') {
+  } else if (path === "/pos") {
     html = renderPosPage();
-  } else if (path === '/admin/stores') {
+  } else if (path === "/admin/stores") {
     html = renderAdminPage();
   } else {
     html = renderLandingPage();
@@ -198,14 +184,14 @@ function renderApp() {
   preserveFocusAroundRender(() => {
     appEl.innerHTML = html;
     if (prevRoute !== path) {
-      const target = appEl.querySelector('.main-public, .merchant-content, .pos-workspace, .admin-shell .page-section');
-      if (target) target.classList.add('page-enter');
+      const target = appEl.querySelector(".main-public, .merchant-content, .pos-workspace, .admin-shell .page-section");
+      if (target) target.classList.add("page-enter");
     }
   });
 
-  if (params.section === 'cara-kerja') {
+  if (params.section === "cara-kerja") {
     setTimeout(() => {
-      document.getElementById('cara-kerja')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById("cara-kerja")?.scrollIntoView({ behavior: "smooth" });
     }, 60);
   }
 }
@@ -214,7 +200,7 @@ function renderApp() {
 // MODALS
 // ==========================================================================
 function openModal(innerHtml) {
-  const root = document.getElementById('modal-root');
+  const root = document.getElementById("modal-root");
   if (!root) return;
   root.innerHTML = `
     <div class="modal-backdrop" data-modal-backdrop="1" role="dialog" aria-modal="true">
@@ -224,15 +210,15 @@ function openModal(innerHtml) {
 }
 
 function closeModal() {
-  const root = document.getElementById('modal-root');
-  if (root) root.innerHTML = '';
+  const root = document.getElementById("modal-root");
+  if (root) root.innerHTML = "";
 }
 
 function showShareStoreModal(storeId) {
   const { db } = getState();
   const store = db.stores.find((s) => s.id === storeId);
   if (!store) return;
-  const baseUrl = window.location.href.split('#')[0];
+  const baseUrl = window.location.href.split("#")[0];
   const shareUrl = `${baseUrl}#/store/${store.slug}`;
   const qrSvg = renderQrSvg(shareUrl, { size: 190, label: `QR Toko ${store.nama}` });
   const waShare = `https://wa.me/?text=${encodeURIComponent(`Yuk pesan makanan dari ${store.nama} di FINDINEER: ${shareUrl}`)}`;
@@ -272,9 +258,9 @@ function showPickupQrModal(orderId) {
     </div>
     <div style="display:grid;place-items:center;padding:18px;background:var(--paper-card);border:var(--border-subtle);border-radius:14px;text-align:center;">
       <strong class="mono-code" style="font-size:2rem;color:var(--brand-red);">#${escapeHtml(ord.kode)}</strong>
-      ${ord.nomor_antrean ? `<span class="badge badge-cobalt" style="margin-bottom:10px;">Nomor Antrean A-${String(ord.nomor_antrean).padStart(2, '0')}</span>` : ''}
+      ${ord.nomor_antrean ? `<span class="badge badge-cobalt" style="margin-bottom:10px;">Nomor Antrean A-${String(ord.nomor_antrean).padStart(2, "0")}</span>` : ""}
       ${qrSvg}
-      <div style="margin-top:10px;font-weight:700;">${escapeHtml(store?.nama || '')}</div>
+      <div style="margin-top:10px;font-weight:700;">${escapeHtml(store?.nama || "")}</div>
       <div class="text-muted" style="font-size:0.84rem;">a.n. ${escapeHtml(ord.nama_pelanggan)} &bull; Total ${formatRupiah(ord.total)}</div>
     </div>
   `);
@@ -296,8 +282,8 @@ function showAccountMenuModal() {
     </div>
     <div class="stack-sm">
       <a href="#/account" class="btn btn-yellow" data-action="close-modal">${ICONS.user} Halaman Akun &amp; Pengaturan</a>
-      ${profile.role === 'owner' ? `<a href="#/owner/dashboard" class="btn btn-primary" data-action="close-modal">Buka Dashboard Merchant</a>` : ''}
-      ${profile.role === 'admin' ? `<a href="#/admin/stores" class="btn btn-primary" data-action="close-modal">Buka Dashboard Admin</a>` : ''}
+      ${profile.role === "owner" ? `<a href="#/owner/dashboard" class="btn btn-primary" data-action="close-modal">Buka Dashboard Merchant</a>` : ""}
+      ${profile.role === "admin" ? `<a href="#/admin/stores" class="btn btn-primary" data-action="close-modal">Buka Dashboard Admin</a>` : ""}
       <a href="#/orders" class="btn btn-outline" data-action="close-modal">Riwayat Pesanan Saya</a>
       <button type="button" class="btn btn-danger-outline" data-action="logout">Keluar dari Akun</button>
     </div>
@@ -335,9 +321,9 @@ async function showNotificationsModal() {
                 </div>
                 <p class="text-muted" style="font-size:0.84rem;">${escapeHtml(n.isi)}</p>
               </div>
-            `
+            `,
               )
-              .join('')}
+              .join("")}
           </div>`
         : `<p class="text-muted">Belum ada notifikasi baru.</p>`
     }
@@ -357,7 +343,7 @@ function showProofInspectionModal(orderId) {
     </div>
     <div class="paper-well stack-sm" style="gap:4px;font-size:0.86rem;">
       <div><strong>Pelanggan:</strong> ${escapeHtml(ord.nama_pelanggan)}</div>
-      <div><strong>Metode:</strong> ${escapeHtml(PAYMENT_METHOD_LABELS[ord.payment?.metode] || 'QRIS')} &bull; <strong>Nominal:</strong> ${formatRupiah(ord.total)}</div>
+      <div><strong>Metode:</strong> ${escapeHtml(PAYMENT_METHOD_LABELS[ord.payment?.metode] || "QRIS")} &bull; <strong>Nominal:</strong> ${formatRupiah(ord.total)}</div>
     </div>
     <div style="display:grid;place-items:center;background:#fff;padding:12px;border-radius:12px;border:1px solid var(--border-line);">
       ${
@@ -380,23 +366,19 @@ function showProofInspectionModal(orderId) {
 function showQuickMessageModal(orderId) {
   const profile = getCurrentProfile();
   if (!profile?.store) return;
-  const templates = ['Bahan habis', 'Terlambat 15 menit', 'Silakan menuju kasir'];
+  const templates = ["Bahan habis", "Terlambat 15 menit", "Silakan menuju kasir"];
 
   openModal(`
     <div class="row-between">
       <h2 class="font-display" style="font-size:1.25rem;color:var(--cobalt-deep);">
-        ${orderId ? 'Kirim Pesan Cepat ke Pelanggan' : 'Kirim ke Semua Pesanan Aktif'}
+        ${orderId ? "Kirim Pesan Cepat ke Pelanggan" : "Kirim ke Semua Pesanan Aktif"}
       </h2>
       <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Tutup</button>
     </div>
     <div class="chip-row">
-      ${templates
-        .map(
-          (tpl) => `<button type="button" class="chip" data-action="fill-quick-msg" data-msg="${escapeHtml(tpl)}">${escapeHtml(tpl)}</button>`
-        )
-        .join('')}
+      ${templates.map((tpl) => `<button type="button" class="chip" data-action="fill-quick-msg" data-msg="${escapeHtml(tpl)}">${escapeHtml(tpl)}</button>`).join("")}
     </div>
-    <form id="quick-msg-form" class="stack-md" data-order-id="${escapeHtml(orderId || '')}">
+    <form id="quick-msg-form" class="stack-md" data-order-id="${escapeHtml(orderId || "")}">
       <div class="field">
         <label class="field-label" for="qm-input">Pesan singkat (maks. 100 karakter)</label>
         <input id="qm-input" name="pesan" maxlength="100" class="input" placeholder="Tulis pesan untuk pelanggan..." required />
@@ -426,17 +408,17 @@ function showPosReceiptModal(order, store) {
           <span>${it.qty}x ${escapeHtml(it.nama_snapshot)}</span>
           <span>${formatRupiah(it.harga_snapshot * it.qty)}</span>
         </div>
-      `
+      `,
         )
-        .join('')}
+        .join("")}
       <hr style="border:none;border-top:1px dashed #ccc;width:100%;" />
       <div class="row-between"><strong>TOTAL</strong><strong>${formatRupiah(order.total)}</strong></div>
-      <div class="row-between"><span>Metode</span><span>${escapeHtml(PAYMENT_METHOD_LABELS[order.payment?.metode] || 'Tunai')}</span></div>
+      <div class="row-between"><span>Metode</span><span>${escapeHtml(PAYMENT_METHOD_LABELS[order.payment?.metode] || "Tunai")}</span></div>
       ${
-        order.payment?.metode === 'tunai'
+        order.payment?.metode === "tunai"
           ? `<div class="row-between"><span>Tunai</span><span>${formatRupiah(order.payment.uang_diterima)}</span></div>
              <div class="row-between"><span>Kembali</span><span>${formatRupiah(order.payment.kembalian || 0)}</span></div>`
-          : ''
+          : ""
       }
       <div style="text-align:center;margin-top:8px;">Terima kasih &bull; Lunas</div>
     </div>
@@ -451,37 +433,37 @@ function showPosReceiptModal(order, store) {
 // GLOBAL EVENT DELEGATION
 // ==========================================================================
 function bindEvents() {
-  document.addEventListener('click', (e) => {
-    const backdrop = e.target.closest('[data-modal-backdrop]');
+  document.addEventListener("click", (e) => {
+    const backdrop = e.target.closest("[data-modal-backdrop]");
     if (backdrop && e.target === backdrop) {
       closeModal();
       return;
     }
 
-    const actionEl = e.target.closest('[data-action]');
+    const actionEl = e.target.closest("[data-action]");
     if (actionEl) {
       handleActionClick(actionEl, e);
       return;
     }
 
-    const scrollHowEl = e.target.closest('[data-scroll-how]');
-    if (scrollHowEl && getState().route === '/') {
+    const scrollHowEl = e.target.closest("[data-scroll-how]");
+    if (scrollHowEl && getState().route === "/") {
       e.preventDefault();
-      document.getElementById('cara-kerja')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById("cara-kerja")?.scrollIntoView({ behavior: "smooth" });
       return;
     }
 
-    const navEl = e.target.closest('[data-nav]');
+    const navEl = e.target.closest("[data-nav]");
     if (navEl) {
       e.preventDefault();
       navigate(navEl.dataset.nav);
     }
   });
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModal();
-    if (e.key === 'Enter') {
-      const navEl = e.target.closest('[data-nav]');
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeModal();
+    if (e.key === "Enter") {
+      const navEl = e.target.closest("[data-nav]");
       if (navEl) {
         e.preventDefault();
         navigate(navEl.dataset.nav);
@@ -489,15 +471,15 @@ function bindEvents() {
     }
   });
 
-  document.addEventListener('input', (e) => {
-    handleInputChange(e.target).catch((err) => addToast(err.message || 'Gagal memuat data.', 'err'));
+  document.addEventListener("input", (e) => {
+    handleInputChange(e.target).catch((err) => addToast(err.message || "Gagal memuat data.", "err"));
   });
 
-  document.addEventListener('change', (e) => {
+  document.addEventListener("change", (e) => {
     handleFileOrSelectChange(e.target);
   });
 
-  document.addEventListener('submit', (e) => {
+  document.addEventListener("submit", (e) => {
     handleFormSubmit(e);
   });
 }
@@ -507,32 +489,32 @@ async function handleActionClick(el, event) {
   const state = getState();
 
   try {
-    if (action === 'hero-act') {
+    if (action === "hero-act") {
       heroStageState.act = Number(el.dataset.act) || 0;
       heroStageState.mobilePhoneIdx = 1;
       applyHeroActUpdate();
       return;
     }
 
-    if (action === 'hero-toggle-motion') {
+    if (action === "hero-toggle-motion") {
       heroStageState.paused = !heroStageState.paused;
-      document.body.classList.toggle('reduce-motion-paused', heroStageState.paused);
-      const btn = document.getElementById('hero-motion-btn');
-      if (btn) btn.textContent = heroStageState.paused ? '▶ Putar' : '❚❚ Jeda';
+      document.body.classList.toggle("reduce-motion-paused", heroStageState.paused);
+      const btn = document.getElementById("hero-motion-btn");
+      if (btn) btn.textContent = heroStageState.paused ? "▶ Putar" : "❚❚ Jeda";
       return;
     }
 
-    if (action === 'close-modal') {
+    if (action === "close-modal") {
       closeModal();
       return;
     }
 
-    if (action === 'open-account-menu') {
+    if (action === "open-account-menu") {
       showAccountMenuModal();
       return;
     }
 
-    if (action === 'open-demo-switcher') {
+    if (action === "open-demo-switcher") {
       event.preventDefault();
       openModal(`
         <div class="row-between">
@@ -549,116 +531,116 @@ async function handleActionClick(el, event) {
       return;
     }
 
-    if (action === 'reset-demo-data') {
+    if (action === "reset-demo-data") {
       event.preventDefault();
       resetDemoDatabase();
-      addToast('Data simulasi dikembalikan ke kondisi awal.', 'ok');
-      navigate('/');
+      addToast("Data simulasi dikembalikan ke kondisi awal.", "ok");
+      navigate("/");
       return;
     }
 
-    if (action === 'demo-login') {
+    if (action === "demo-login") {
       const profile = await demoQuickLogin(el.dataset.role);
       closeModal();
-      addToast(`Masuk sebagai ${profile.nama} (${profile.role})`, 'ok');
-      navigate(el.dataset.redirect || (profile.role === 'owner' ? '/owner/dashboard' : profile.role === 'admin' ? '/admin/stores' : '/kedai'));
+      addToast(`Masuk sebagai ${profile.nama} (${profile.role})`, "ok");
+      navigate(el.dataset.redirect || (profile.role === "owner" ? "/owner/dashboard" : profile.role === "admin" ? "/admin/stores" : "/kedai"));
       return;
     }
 
-    if (action === 'logout') {
+    if (action === "logout") {
       await signOut();
       closeModal();
-      addToast('Berhasil keluar dari akun.');
-      navigate('/');
+      addToast("Berhasil keluar dari akun.");
+      navigate("/");
       return;
     }
 
-    if (action === 'open-notifications') {
+    if (action === "open-notifications") {
       await showNotificationsModal();
       renderApp();
       return;
     }
 
-    if (action === 'copy-text') {
-      navigator.clipboard?.writeText(el.dataset.text || '');
-      addToast('Tersalin ke papan klip!', 'ok');
+    if (action === "copy-text") {
+      navigator.clipboard?.writeText(el.dataset.text || "");
+      addToast("Tersalin ke papan klip!", "ok");
       return;
     }
 
-    if (action === 'download-qr') {
+    if (action === "download-qr") {
       const svg = renderQrSvg(el.dataset.url || window.location.href, { size: 320 });
-      const blob = new Blob([svg], { type: 'image/svg+xml' });
+      const blob = new Blob([svg], { type: "image/svg+xml" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
-      a.download = el.dataset.filename || 'qr-findineer.svg';
+      a.download = el.dataset.filename || "qr-findineer.svg";
       a.click();
       URL.revokeObjectURL(url);
-      addToast('QR Code toko berhasil diunduh.', 'ok');
+      addToast("QR Code toko berhasil diunduh.", "ok");
       return;
     }
 
-    if (action === 'share-store') {
+    if (action === "share-store") {
       showShareStoreModal(el.dataset.storeId);
       return;
     }
 
     // Marketplace filters
-    if (action === 'landing-filter-cat') {
-      state.marketplaceFilter.kategori = el.dataset.cat || 'all';
+    if (action === "landing-filter-cat") {
+      state.marketplaceFilter.kategori = el.dataset.cat || "all";
       state.marketplaceFilter.page = 1;
-      navigate('/kedai');
+      navigate("/kedai");
       return;
     }
-    if (action === 'mp-cat') {
+    if (action === "mp-cat") {
       state.marketplaceFilter.kategori = el.dataset.cat;
       state.marketplaceFilter.page = 1;
       renderApp();
       return;
     }
-    if (action === 'mp-open-toggle') {
+    if (action === "mp-open-toggle") {
       state.marketplaceFilter.openOnly = !state.marketplaceFilter.openOnly;
       state.marketplaceFilter.page = 1;
       renderApp();
       return;
     }
-    if (action === 'mp-page') {
+    if (action === "mp-page") {
       state.marketplaceFilter.page = Number(el.dataset.page) || 1;
       renderApp();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    if (action === 'mp-reset') {
-      state.marketplaceFilter = { search: '', kategori: 'all', openOnly: false, sortBy: 'rating', page: 1, pageSize: 9 };
+    if (action === "mp-reset") {
+      state.marketplaceFilter = { search: "", kategori: "all", openOnly: false, sortBy: "rating", page: 1, pageSize: 9 };
       renderApp();
       return;
     }
 
     // Venue & Store detail filters
-    if (action === 'venue-cat') {
+    if (action === "venue-cat") {
       uiState.venueCat = el.dataset.cat;
       renderApp();
       return;
     }
-    if (action === 'store-tab') {
+    if (action === "store-tab") {
       uiState.storeTab = el.dataset.tab;
       renderApp();
       return;
     }
-    if (action === 'store-menu-cat') {
+    if (action === "store-menu-cat") {
       uiState.storeMenuCat = el.dataset.cat;
       renderApp();
       return;
     }
 
     // Cart
-    if (action === 'add-to-cart' || action === 'menu-qty') {
+    if (action === "add-to-cart" || action === "menu-qty") {
       const prodId = el.dataset.productId;
-      const delta = action === 'add-to-cart' ? 1 : Number(el.dataset.delta);
+      const delta = action === "add-to-cart" ? 1 : Number(el.dataset.delta);
       const prod = state.db.products.find((p) => p.id === prodId);
       if (!prod) return;
       const store = state.db.stores.find((s) => s.id === prod.store_id);
-      if (state.route.startsWith('/checkout')) {
+      if (state.route.startsWith("/checkout")) {
         updateCartQty(prodId, delta);
         renderApp();
         return;
@@ -678,81 +660,81 @@ async function handleActionClick(el, event) {
         `);
         return;
       }
-      if (action === 'add-to-cart') addToast(`${prod.nama} ditambahkan ke keranjang`, 'ok');
+      if (action === "add-to-cart") addToast(`${prod.nama} ditambahkan ke keranjang`, "ok");
       renderApp();
       return;
     }
 
-    if (action === 'confirm-replace-cart') {
+    if (action === "confirm-replace-cart") {
       const store = state.db.stores.find((s) => s.id === el.dataset.storeId);
       const prod = state.db.products.find((p) => p.id === el.dataset.productId);
       if (store && prod) {
         replaceCartWithStoreItem(store, prod);
-        addToast(`Keranjang diganti ke ${store.nama}`, 'ok');
+        addToast(`Keranjang diganti ke ${store.nama}`, "ok");
       }
       closeModal();
       renderApp();
       return;
     }
 
-    if (action === 'clear-cart') {
+    if (action === "clear-cart") {
       clearCart();
       renderApp();
       return;
     }
 
     // Auth switch
-    if (action === 'auth-switch') {
-      navigate(el.dataset.mode === 'register' ? '/register' : '/login');
+    if (action === "auth-switch") {
+      navigate(el.dataset.mode === "register" ? "/register" : "/login");
       return;
     }
 
     // Checkout interactions
-    if (action === 'co-mode') {
+    if (action === "co-mode") {
       checkoutDraft.modeLayanan = el.dataset.mode;
       checkoutDraft.selectedTableId = null;
       checkoutDraft.reuseBookingId = null;
       renderApp();
       return;
     }
-    if (action === 'co-posisi') {
+    if (action === "co-posisi") {
       checkoutDraft.posisi = el.dataset.pos;
       checkoutDraft.selectedTableId = null;
       renderApp();
       return;
     }
-    if (action === 'co-reuse-table') {
+    if (action === "co-reuse-table") {
       checkoutDraft.reuseBookingId = el.dataset.bookingId;
       checkoutDraft.selectedTableId = null;
       renderApp();
       return;
     }
-    if (action === 'co-pick-new-table') {
+    if (action === "co-pick-new-table") {
       checkoutDraft.reuseBookingId = null;
       renderApp();
       return;
     }
-    if (action === 'co-select-table') {
+    if (action === "co-select-table") {
       checkoutDraft.selectedTableId = el.dataset.tableId;
       checkoutDraft.reuseBookingId = null;
       renderApp();
       return;
     }
-    if (action === 'co-payment') {
+    if (action === "co-payment") {
       checkoutDraft.paymentChannel = el.dataset.pm;
       renderApp();
       return;
     }
-    if (action === 'place-order') {
+    if (action === "place-order") {
       const storeDetail = fetchStoreDetail(state.cart.storeSlug);
       if (!storeDetail) return;
       const store = storeDetail.store;
       let waktuAmbil = null;
-      if (checkoutDraft.modeLayanan === 'take_away') {
-        waktuAmbil = buildTimeIsoFromToday(checkoutDraft.arrivalTime || '12:30');
-      } else if (checkoutDraft.modeLayanan === 'pre_order') {
+      if (checkoutDraft.modeLayanan === "take_away") {
+        waktuAmbil = buildTimeIsoFromToday(checkoutDraft.arrivalTime || "12:30");
+      } else if (checkoutDraft.modeLayanan === "pre_order") {
         waktuAmbil = checkoutDraft.pickupDateTime ? new Date(checkoutDraft.pickupDateTime).toISOString() : null;
-      } else if (checkoutDraft.modeLayanan === 'dine_in' && checkoutDraft.posisi === 'coming') {
+      } else if (checkoutDraft.modeLayanan === "dine_in" && checkoutDraft.posisi === "coming") {
         waktuAmbil = buildTimeIsoFromToday(checkoutDraft.arrivalTime);
       }
 
@@ -768,84 +750,84 @@ async function handleActionClick(el, event) {
       });
 
       if (state.soundEnabled) playNotificationChime();
-      addToast(`Pesanan #${ord.kode} berhasil dibuat!`, 'ok');
-      uiState.ordersTab = 'active';
-      navigate('/orders');
+      addToast(`Pesanan #${ord.kode} berhasil dibuat!`, "ok");
+      uiState.ordersTab = "active";
+      navigate("/orders");
       return;
     }
 
     // Orders page actions
-    if (action === 'orders-tab') {
+    if (action === "orders-tab") {
       uiState.ordersTab = el.dataset.tab;
       renderApp();
       return;
     }
-    if (action === 'enable-push') {
+    if (action === "enable-push") {
       const result = await registerPushNotifications();
       state.pushEnabled = result.ok;
-      addToast(result.message || (result.ok ? 'Notifikasi diaktifkan.' : 'Gagal mengaktifkan notifikasi.'), result.ok ? 'ok' : 'err');
+      addToast(result.message || (result.ok ? "Notifikasi diaktifkan." : "Gagal mengaktifkan notifikasi."), result.ok ? "ok" : "err");
       renderApp();
       return;
     }
-    if (action === 'show-pickup-qr') {
+    if (action === "show-pickup-qr") {
       showPickupQrModal(el.dataset.orderId);
       return;
     }
-    if (action === 'toggle-review-form') {
+    if (action === "toggle-review-form") {
       uiState.openReviewOrderId = uiState.openReviewOrderId === el.dataset.orderId ? null : el.dataset.orderId;
       renderApp();
       return;
     }
-    if (action === 'pick-star') {
-      const form = el.closest('form');
+    if (action === "pick-star") {
+      const form = el.closest("form");
       const val = Number(el.dataset.val);
       if (form) {
         form.querySelector('input[name="rating"]').value = String(val);
-        form.querySelectorAll('.star-btn').forEach((btn) => {
-          btn.classList.toggle('is-on', Number(btn.dataset.val) <= val);
+        form.querySelectorAll(".star-btn").forEach((btn) => {
+          btn.classList.toggle("is-on", Number(btn.dataset.val) <= val);
         });
       }
       return;
     }
 
     // Owner Sidebar & Dashboard & Products
-    if (action === 'toggle-mobile-sidebar') {
+    if (action === "toggle-mobile-sidebar") {
       state.mobileMenuOpen = !state.mobileMenuOpen;
       renderApp();
       return;
     }
-    if (action === 'dash-period') {
+    if (action === "dash-period") {
       reportFilterDraft.period = el.dataset.period;
       const profile = getCurrentProfile();
       if (profile?.store) {
         await prepareStoreReport(profile.store.id, {
-          period: reportFilterDraft.period === 'custom' ? '7d' : reportFilterDraft.period,
+          period: reportFilterDraft.period === "custom" ? "7d" : reportFilterDraft.period,
         });
       }
       renderApp();
       return;
     }
-    if (action === 'owner-prod-filter') {
+    if (action === "owner-prod-filter") {
       state.ownerFilter.productFilter = el.dataset.val;
       renderApp();
       return;
     }
-    if (action === 'owner-prod-new') {
+    if (action === "owner-prod-new") {
       Object.assign(productFormDraft, {
         id: null,
-        nama: '',
-        kategori: 'Menu Utama',
-        harga: '',
-        hpp: '',
-        stok: '',
+        nama: "",
+        kategori: "Menu Utama",
+        harga: "",
+        hpp: "",
+        stok: "",
         ambang_stok: 5,
-        foto_url: '',
+        foto_url: "",
         aktif: true,
       });
       renderApp();
       return;
     }
-    if (action === 'owner-prod-select') {
+    if (action === "owner-prod-select") {
       const prod = state.db.products.find((p) => p.id === el.dataset.productId);
       if (prod) {
         Object.assign(productFormDraft, {
@@ -856,7 +838,7 @@ async function handleActionClick(el, event) {
           hpp: prod.hpp ?? 0,
           stok: prod.stok,
           ambang_stok: prod.ambang_stok ?? 5,
-          foto_url: prod.foto_url || '',
+          foto_url: prod.foto_url || "",
           aktif: prod.aktif,
         });
         renderApp();
@@ -865,44 +847,44 @@ async function handleActionClick(el, event) {
     }
 
     // Owner Orders Kanban
-    if (action === 'owner-ord-source') {
+    if (action === "owner-ord-source") {
       state.ownerFilter.orderSource = el.dataset.val;
       renderApp();
       return;
     }
-    if (action === 'owner-ord-mode') {
+    if (action === "owner-ord-mode") {
       state.ownerFilter.orderMode = el.dataset.val;
       renderApp();
       return;
     }
-    if (action === 'owner-mobile-kanban-col') {
-      state.ownerFilter.mobileKanbanCol = el.dataset.col || 'placed';
+    if (action === "owner-mobile-kanban-col") {
+      state.ownerFilter.mobileKanbanCol = el.dataset.col || "placed";
       renderApp();
       return;
     }
-    if (action === 'toggle-sound') {
+    if (action === "toggle-sound") {
       state.soundEnabled = !state.soundEnabled;
       renderApp();
       return;
     }
-    if (action === 'owner-view-proof') {
+    if (action === "owner-view-proof") {
       showProofInspectionModal(el.dataset.orderId);
       return;
     }
-    if (action === 'owner-confirm-payment') {
+    if (action === "owner-confirm-payment") {
       const ord = await confirmPayment(el.dataset.orderId);
       closeModal();
-      addToast(`Pembayaran #${ord.kode} dikonfirmasi Lunas.`, 'ok');
+      addToast(`Pembayaran #${ord.kode} dikonfirmasi Lunas.`, "ok");
       renderApp();
       return;
     }
-    if (action === 'owner-advance-order') {
+    if (action === "owner-advance-order") {
       const ord = await updateOrderStatus(el.dataset.orderId, el.dataset.next);
-      addToast(`Pesanan #${ord.kode} -> ${ord.status_pesanan}`, 'ok');
+      addToast(`Pesanan #${ord.kode} -> ${ord.status_pesanan}`, "ok");
       renderApp();
       return;
     }
-    if (action === 'owner-reject-order') {
+    if (action === "owner-reject-order") {
       openModal(`
         <div class="row-between">
           <h2 class="font-display" style="font-size:1.2rem;color:var(--err-ink);">Tolak Pesanan</h2>
@@ -918,18 +900,18 @@ async function handleActionClick(el, event) {
       `);
       return;
     }
-    if (action === 'owner-quick-msg') {
+    if (action === "owner-quick-msg") {
       showQuickMessageModal(el.dataset.orderId);
       return;
     }
-    if (action === 'fill-quick-msg') {
-      const inp = document.getElementById('qm-input');
-      if (inp) inp.value = el.dataset.msg || '';
+    if (action === "fill-quick-msg") {
+      const inp = document.getElementById("qm-input");
+      if (inp) inp.value = el.dataset.msg || "";
       return;
     }
 
     // Reports & Simulation
-    if (action === 'rep-period') {
+    if (action === "rep-period") {
       reportFilterDraft.period = el.dataset.val;
       const profile = getCurrentProfile();
       if (profile?.store) {
@@ -938,7 +920,7 @@ async function handleActionClick(el, event) {
       renderApp();
       return;
     }
-    if (action === 'rep-source') {
+    if (action === "rep-source") {
       reportFilterDraft.source = el.dataset.val;
       const profile = getCurrentProfile();
       if (profile?.store) {
@@ -947,7 +929,7 @@ async function handleActionClick(el, event) {
       renderApp();
       return;
     }
-    if (action === 'sim-reset') {
+    if (action === "sim-reset") {
       const profile = getCurrentProfile();
       if (profile?.store) {
         const prods = fetchOwnerProducts(profile.store.id).filter((p) => p.aktif);
@@ -957,7 +939,7 @@ async function handleActionClick(el, event) {
           simulationDraft.newPrice = sel.harga + 2000;
           simulationDraft.newHpp = sel.hpp ?? 0;
           simulationDraft.volumePerDay = getProduct30DayAvgVolume(profile.store.id, sel.id);
-          const rep = getStoreReport(profile.store.id, { period: '30d' });
+          const rep = getStoreReport(profile.store.id, { period: "30d" });
           simulationDraft.fixedCostMonthly = rep.totalMonthlyExpenses || 3000000;
           renderApp();
         }
@@ -966,11 +948,11 @@ async function handleActionClick(el, event) {
     }
 
     // POS Mode Lock / Unlock / Actions
-    if (action === 'open-pos-pin-modal') {
+    if (action === "open-pos-pin-modal") {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       if (state.session.posUnlockedStoreId === profile.store.id) {
-        navigate('/pos');
+        navigate("/pos");
         return;
       }
       openModal(`
@@ -986,7 +968,7 @@ async function handleActionClick(el, event) {
       `);
       return;
     }
-    if (action === 'pos-exit-modal') {
+    if (action === "pos-exit-modal") {
       openModal(`
         <div class="row-between">
           <h2 class="font-display" style="font-size:1.25rem;color:var(--cobalt-deep);">Kembali ke Mode Merchant</h2>
@@ -1000,23 +982,23 @@ async function handleActionClick(el, event) {
       `);
       return;
     }
-    if (action === 'pos-tab') {
+    if (action === "pos-tab") {
       state.posTab = el.dataset.tab;
       renderApp();
       return;
     }
-    if (action === 'pos-cat') {
+    if (action === "pos-cat") {
       posFilterDraft.category = el.dataset.cat;
       renderApp();
       return;
     }
-    if (action === 'pos-add') {
+    if (action === "pos-add") {
       const prod = state.db.products.find((p) => p.id === el.dataset.productId);
       if (!prod || prod.stok <= 0) return;
       const existing = state.posCart.items.find((i) => i.productId === prod.id);
       if (existing) {
         if (existing.qty + 1 > prod.stok) {
-          addToast(`Stok ${prod.nama} tersisa ${prod.stok}`, 'err');
+          addToast(`Stok ${prod.nama} tersisa ${prod.stok}`, "err");
           return;
         }
         existing.qty += 1;
@@ -1026,7 +1008,7 @@ async function handleActionClick(el, event) {
       renderApp();
       return;
     }
-    if (action === 'pos-qty') {
+    if (action === "pos-qty") {
       const prod = state.db.products.find((p) => p.id === el.dataset.productId);
       const item = state.posCart.items.find((i) => i.productId === el.dataset.productId);
       if (!item) return;
@@ -1034,37 +1016,37 @@ async function handleActionClick(el, event) {
       if (next <= 0) {
         state.posCart.items = state.posCart.items.filter((i) => i.productId !== item.productId);
       } else if (prod && next > prod.stok) {
-        addToast(`Stok tersisa ${prod.stok}`, 'err');
+        addToast(`Stok tersisa ${prod.stok}`, "err");
       } else {
         item.qty = next;
       }
       renderApp();
       return;
     }
-    if (action === 'pos-clear') {
+    if (action === "pos-clear") {
       state.posCart.items = [];
-      state.posCart.uangDiterima = '';
+      state.posCart.uangDiterima = "";
       state.posCart.confirmedDigital = false;
       renderApp();
       return;
     }
-    if (action === 'pos-mode') {
+    if (action === "pos-mode") {
       state.posCart.modeLayanan = el.dataset.mode;
       renderApp();
       return;
     }
-    if (action === 'pos-pm') {
+    if (action === "pos-pm") {
       state.posCart.metodeBayar = el.dataset.pm;
       state.posCart.confirmedDigital = false;
       renderApp();
       return;
     }
-    if (action === 'pos-cash-preset') {
+    if (action === "pos-cash-preset") {
       state.posCart.uangDiterima = el.dataset.val;
       renderApp();
       return;
     }
-    if (action === 'pos-submit') {
+    if (action === "pos-submit") {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       const ord = await createPosOrder({
@@ -1077,41 +1059,41 @@ async function handleActionClick(el, event) {
         namaPelanggan: state.posCart.namaPelanggan,
       });
       state.posCart.items = [];
-      state.posCart.uangDiterima = '';
+      state.posCart.uangDiterima = "";
       state.posCart.confirmedDigital = false;
-      addToast(`Transaksi kasir #${ord.kode} tercatat!`, 'ok');
+      addToast(`Transaksi kasir #${ord.kode} tercatat!`, "ok");
       renderApp();
       showPosReceiptModal(ord, profile.store);
       return;
     }
 
     // Admin actions
-    if (action === 'admin-tab') {
+    if (action === "admin-tab") {
       state.adminTab = el.dataset.tab;
       renderApp();
       return;
     }
-    if (action === 'admin-select-store') {
+    if (action === "admin-select-store") {
       state.adminSelectedStoreId = el.dataset.storeId;
       renderApp();
       return;
     }
-    if (action === 'admin-verify') {
-      const form = document.getElementById('admin-verify-form');
-      const alasan = form?.querySelector('[name="alasan"]')?.value || '';
+    if (action === "admin-verify") {
+      const form = document.getElementById("admin-verify-form");
+      const alasan = form?.querySelector('[name="alasan"]')?.value || "";
       const st = await adminVerifyStore(el.dataset.storeId, el.dataset.decision, alasan);
-      addToast(`Toko ${st.nama} -> ${st.status_verifikasi}`, 'ok');
+      addToast(`Toko ${st.nama} -> ${st.status_verifikasi}`, "ok");
       state.adminSelectedStoreId = null;
       renderApp();
       return;
     }
-    if (action === 'admin-toggle-review') {
+    if (action === "admin-toggle-review") {
       const rev = await adminToggleReviewVisibility(el.dataset.reviewId);
-      addToast(rev.disembunyikan ? 'Ulasan disembunyikan dari publik.' : 'Ulasan ditampilkan kembali.', 'ok');
+      addToast(rev.disembunyikan ? "Ulasan disembunyikan dari publik." : "Ulasan ditampilkan kembali.", "ok");
       renderApp();
       return;
     }
-    if (action === 'admin-edit-venue') {
+    if (action === "admin-edit-venue") {
       const v = state.db.venues.find((x) => x.id === el.dataset.venueId);
       if (v) {
         const tblCount = state.db.storeTables.filter((t) => t.venue_id === v.id).length;
@@ -1127,12 +1109,12 @@ async function handleActionClick(el, event) {
       }
       return;
     }
-    if (action === 'admin-reset-venue') {
-      Object.assign(adminVenueDraft, { id: null, nama: '', alamat: '', area: '', maps_url: '', tableCount: 8 });
+    if (action === "admin-reset-venue") {
+      Object.assign(adminVenueDraft, { id: null, nama: "", alamat: "", area: "", maps_url: "", tableCount: 8 });
       renderApp();
     }
   } catch (err) {
-    addToast(err.message || 'Terjadi kesalahan.', 'err');
+    addToast(err.message || "Terjadi kesalahan.", "err");
   }
 }
 
@@ -1140,45 +1122,45 @@ async function handleInputChange(target) {
   const action = target.dataset.action;
   const state = getState();
 
-  if (action === 'mp-search') {
+  if (action === "mp-search") {
     state.marketplaceFilter.search = target.value;
     state.marketplaceFilter.page = 1;
     renderApp();
     return;
   }
-  if (action === 'co-notes') {
+  if (action === "co-notes") {
     checkoutDraft.catatan = target.value;
-    const hint = target.closest('.field')?.querySelector('.field-hint');
+    const hint = target.closest(".field")?.querySelector(".field-hint");
     if (hint) hint.textContent = `${target.value.length}/200`;
     return;
   }
-  if (action === 'setup-field') {
+  if (action === "setup-field") {
     setupDraft[target.name] = target.value;
-    if (target.name === 'deskripsi' || target.name === 'nama' || target.name === 'kategori' || target.name === 'area' || target.name === 'mode_toko') {
+    if (target.name === "deskripsi" || target.name === "nama" || target.name === "kategori" || target.name === "area" || target.name === "mode_toko") {
       renderApp();
     }
     return;
   }
-  if (action === 'owner-prod-search') {
+  if (action === "owner-prod-search") {
     state.ownerFilter.productSearch = target.value;
     renderApp();
     return;
   }
-  if (action === 'sim-input') {
+  if (action === "sim-input") {
     simulationDraft[target.dataset.field] = Number(target.value);
     renderApp();
     return;
   }
-  if (action === 'pos-search') {
+  if (action === "pos-search") {
     posFilterDraft.search = target.value;
     renderApp();
     return;
   }
-  if (action === 'pos-cust-name') {
+  if (action === "pos-cust-name") {
     state.posCart.namaPelanggan = target.value;
     return;
   }
-  if (action === 'pos-cash-input') {
+  if (action === "pos-cash-input") {
     state.posCart.uangDiterima = target.value;
     renderApp();
   }
@@ -1189,57 +1171,57 @@ async function handleFileOrSelectChange(target) {
   const state = getState();
 
   try {
-    if (action === 'mp-sort') {
+    if (action === "mp-sort") {
       state.marketplaceFilter.sortBy = target.value;
       state.marketplaceFilter.page = 1;
       renderApp();
       return;
     }
-    if (action === 'reg-role-radio') {
-      const form = target.closest('form');
-      form?.querySelectorAll('label.chip').forEach((lbl) => {
-        lbl.classList.toggle('is-active', lbl.querySelector('input')?.checked);
+    if (action === "reg-role-radio") {
+      const form = target.closest("form");
+      form?.querySelectorAll("label.chip").forEach((lbl) => {
+        lbl.classList.toggle("is-active", lbl.querySelector("input")?.checked);
       });
       return;
     }
-    if (action === 'co-arrival-time') {
+    if (action === "co-arrival-time") {
       checkoutDraft.arrivalTime = target.value;
       checkoutDraft.selectedTableId = null;
       renderApp();
       return;
     }
-    if (action === 'co-preorder-dt') {
+    if (action === "co-preorder-dt") {
       checkoutDraft.pickupDateTime = target.value;
       return;
     }
-    if (action === 'upload-payment-proof') {
+    if (action === "upload-payment-proof") {
       const file = target.files?.[0];
       if (!file) return;
       const dataUrl = await processImageUpload(file, { maxWidth: 960 });
       const ord = await uploadPaymentProof(target.dataset.orderId, dataUrl);
-      target.value = '';
+      target.value = "";
       if (state.soundEnabled) playNotificationChime();
-      addToast(`Bukti bayar #${ord.kode} diunggah! Menunggu konfirmasi toko.`, 'ok');
+      addToast(`Bukti bayar #${ord.kode} diunggah! Menunggu konfirmasi toko.`, "ok");
       renderApp();
       return;
     }
-    if (action === 'setup-upload-logo') {
+    if (action === "setup-upload-logo") {
       const file = target.files?.[0];
       if (!file) return;
       setupDraft.logo_url = await processImageUpload(file, { maxWidth: 800 });
-      addToast('Logo toko berhasil diproses.', 'ok');
+      addToast("Logo toko berhasil diproses.", "ok");
       renderApp();
       return;
     }
-    if (action === 'setup-upload-banner') {
+    if (action === "setup-upload-banner") {
       const file = target.files?.[0];
       if (!file) return;
       setupDraft.foto_url = await processImageUpload(file, { maxWidth: 1080 });
-      addToast('Banner toko berhasil diproses.', 'ok');
+      addToast("Banner toko berhasil diproses.", "ok");
       renderApp();
       return;
     }
-    if (action === 'owner-prod-toggle') {
+    if (action === "owner-prod-toggle") {
       const profile = getCurrentProfile();
       const prod = state.db.products.find((p) => p.id === target.dataset.productId);
       if (prod && profile?.store) {
@@ -1247,28 +1229,28 @@ async function handleFileOrSelectChange(target) {
           ...prod,
           aktif: target.checked,
         });
-        addToast(`${saved.nama} ${saved.aktif ? 'ditampilkan' : 'disembunyikan'} di toko & POS.`);
+        addToast(`${saved.nama} ${saved.aktif ? "ditampilkan" : "disembunyikan"} di toko & POS.`);
         renderApp();
       }
       return;
     }
-    if (action === 'owner-prod-upload') {
+    if (action === "owner-prod-upload") {
       const file = target.files?.[0];
       if (!file) return;
       productFormDraft.foto_url = await processImageUpload(file, { maxWidth: 800 });
-      addToast('Foto produk siap disimpan.', 'ok');
+      addToast("Foto produk siap disimpan.", "ok");
       renderApp();
       return;
     }
-    if (action === 'settings-upload') {
+    if (action === "settings-upload") {
       const file = target.files?.[0];
       if (!file) return;
       settingsDraft[target.dataset.field] = await processImageUpload(file, { maxWidth: 900 });
-      addToast('Gambar siap disimpan di Pengaturan Toko.', 'ok');
+      addToast("Gambar siap disimpan di Pengaturan Toko.", "ok");
       renderApp();
       return;
     }
-    if (action === 'rep-date-start') {
+    if (action === "rep-date-start") {
       reportFilterDraft.customStart = target.value;
       const profile = getCurrentProfile();
       if (profile?.store && reportFilterDraft.customEnd) {
@@ -1277,7 +1259,7 @@ async function handleFileOrSelectChange(target) {
       renderApp();
       return;
     }
-    if (action === 'rep-date-end') {
+    if (action === "rep-date-end") {
       reportFilterDraft.customEnd = target.value;
       const profile = getCurrentProfile();
       if (profile?.store && reportFilterDraft.customStart) {
@@ -1286,7 +1268,7 @@ async function handleFileOrSelectChange(target) {
       renderApp();
       return;
     }
-    if (action === 'sim-product') {
+    if (action === "sim-product") {
       const profile = getCurrentProfile();
       const prod = state.db.products.find((p) => p.id === target.value);
       if (profile?.store && prod) {
@@ -1298,16 +1280,16 @@ async function handleFileOrSelectChange(target) {
       }
       return;
     }
-    if (action === 'pos-table') {
+    if (action === "pos-table") {
       state.posCart.tableId = target.value || null;
       return;
     }
-    if (action === 'pos-confirm-digital') {
+    if (action === "pos-confirm-digital") {
       state.posCart.confirmedDigital = target.checked;
       renderApp();
     }
   } catch (err) {
-    addToast(err.message || 'Gagal memproses file.', 'err');
+    addToast(err.message || "Gagal memproses file.", "err");
   }
 }
 
@@ -1317,280 +1299,275 @@ async function handleFormSubmit(e) {
   const state = getState();
 
   try {
-    if (form.id === 'login-form') {
+    if (form.id === "login-form") {
       const fd = new FormData(form);
       const profile = await signInWithWa({
-        noWa: String(fd.get('noWa') || ''),
-        password: String(fd.get('password') || ''),
+        noWa: String(fd.get("noWa") || ""),
+        password: String(fd.get("password") || ""),
       });
-      addToast(`Selamat datang kembali, ${profile.nama}!`, 'ok');
+      addToast(`Selamat datang kembali, ${profile.nama}!`, "ok");
       const redir = form.dataset.redirect;
       if (redir) navigate(redir);
-      else if (profile.role === 'owner') navigate(profile.store ? '/owner/dashboard' : '/owner/setup');
-      else if (profile.role === 'admin') navigate('/admin/stores');
-      else navigate('/kedai');
+      else if (profile.role === "owner") navigate(profile.store ? "/owner/dashboard" : "/owner/setup");
+      else if (profile.role === "admin") navigate("/admin/stores");
+      else navigate("/kedai");
       return;
     }
 
-    if (form.id === 'register-form') {
+    if (form.id === "register-form") {
       const fd = new FormData(form);
       const profile = await signUpAccount({
-        nama: String(fd.get('nama') || ''),
-        noWa: String(fd.get('noWa') || ''),
-        password: String(fd.get('password') || ''),
-        role: String(fd.get('role') || 'customer'),
-        consent: Boolean(fd.get('consent')),
+        nama: String(fd.get("nama") || ""),
+        noWa: String(fd.get("noWa") || ""),
+        password: String(fd.get("password") || ""),
+        role: String(fd.get("role") || "customer"),
+        consent: Boolean(fd.get("consent")),
       });
-      addToast(`Akun ${profile.nama} berhasil dibuat!`, 'ok');
+      addToast(`Akun ${profile.nama} berhasil dibuat!`, "ok");
       const redir = form.dataset.redirect;
-      if (profile.role === 'owner') navigate('/owner/setup');
+      if (profile.role === "owner") navigate("/owner/setup");
       else if (redir) navigate(redir);
-      else navigate('/kedai');
+      else navigate("/kedai");
       return;
     }
 
-    if (form.id === 'owner-setup-form') {
+    if (form.id === "owner-setup-form") {
       const fd = new FormData(form);
       const store = await registerOrUpdateOwnerStore({
-        nama: String(fd.get('nama') || ''),
-        kategori: String(fd.get('kategori') || 'makanan_berat'),
-        deskripsi: String(fd.get('deskripsi') || ''),
-        alamat: String(fd.get('alamat') || ''),
-        area: String(fd.get('area') || ''),
-        maps_url: String(fd.get('maps_url') || ''),
+        nama: String(fd.get("nama") || ""),
+        kategori: String(fd.get("kategori") || "makanan_berat"),
+        deskripsi: String(fd.get("deskripsi") || ""),
+        alamat: String(fd.get("alamat") || ""),
+        area: String(fd.get("area") || ""),
+        maps_url: String(fd.get("maps_url") || ""),
         logo_url: setupDraft.logo_url,
         foto_url: setupDraft.foto_url,
-        mode_toko: String(fd.get('mode_toko') || 'public'),
-        venue_id: String(fd.get('venue_id') || '') || null,
+        mode_toko: String(fd.get("mode_toko") || "public"),
+        venue_id: String(fd.get("venue_id") || "") || null,
       });
-      addToast(
-        store.mode_toko === 'private'
-          ? 'Toko Private POS langsung aktif!'
-          : 'Toko dikirim ke antrean verifikasi Admin!',
-        'ok'
-      );
-      navigate('/owner/dashboard');
+      addToast(store.mode_toko === "private" ? "Toko Private POS langsung aktif!" : "Toko dikirim ke antrean verifikasi Admin!", "ok");
+      navigate("/owner/dashboard");
       return;
     }
 
-    if (form.dataset.action === 'submit-review-form') {
+    if (form.dataset.action === "submit-review-form") {
       const fd = new FormData(form);
       await submitReview({
         orderId: form.dataset.orderId,
         storeId: form.dataset.storeId,
-        rating: Number(fd.get('rating')),
-        komentar: String(fd.get('komentar') || ''),
+        rating: Number(fd.get("rating")),
+        komentar: String(fd.get("komentar") || ""),
       });
       uiState.openReviewOrderId = null;
-      addToast('Terima kasih! Ulasan kamu sudah tampil di halaman toko.', 'ok');
+      addToast("Terima kasih! Ulasan kamu sudah tampil di halaman toko.", "ok");
       renderApp();
       return;
     }
 
-    if (form.id === 'owner-product-form') {
+    if (form.id === "owner-product-form") {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       const fd = new FormData(form);
       const saved = await saveProductWithCost(profile.store.id, {
         id: productFormDraft.id,
-        nama: String(fd.get('nama') || ''),
-        kategori: String(fd.get('kategori') || ''),
-        harga: Number(fd.get('harga')),
-        hpp: Number(fd.get('hpp')),
-        stok: Number(fd.get('stok')),
-        ambang_stok: Number(fd.get('ambang_stok') || 5),
+        nama: String(fd.get("nama") || ""),
+        kategori: String(fd.get("kategori") || ""),
+        harga: Number(fd.get("harga")),
+        hpp: Number(fd.get("hpp")),
+        stok: Number(fd.get("stok")),
+        ambang_stok: Number(fd.get("ambang_stok") || 5),
         foto_url: productFormDraft.foto_url,
-        aktif: Boolean(fd.get('aktif')),
+        aktif: Boolean(fd.get("aktif")),
       });
-      addToast(`Menu "${saved.nama}" berhasil disimpan.`, 'ok');
+      addToast(`Menu "${saved.nama}" berhasil disimpan.`, "ok");
       Object.assign(productFormDraft, {
         id: null,
-        nama: '',
-        kategori: 'Menu Utama',
-        harga: '',
-        hpp: '',
-        stok: '',
+        nama: "",
+        kategori: "Menu Utama",
+        harga: "",
+        hpp: "",
+        stok: "",
         ambang_stok: 5,
-        foto_url: '',
+        foto_url: "",
         aktif: true,
       });
       renderApp();
       return;
     }
 
-    if (form.id === 'owner-settings-form') {
+    if (form.id === "owner-settings-form") {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       const fd = new FormData(form);
-      const openTime = String(fd.get('jam_buka_open') || '09:00');
-      const closeTime = String(fd.get('jam_buka_close') || '21:00');
+      const openTime = String(fd.get("jam_buka_open") || "09:00");
+      const closeTime = String(fd.get("jam_buka_close") || "21:00");
       const jamBuka = {};
       for (let d = 0; d <= 6; d++) {
         jamBuka[String(d)] = { open: openTime, close: closeTime, closed: false };
       }
 
       const updatedStore = await registerOrUpdateOwnerStore({
-        nama: String(fd.get('nama') || ''),
-        kategori: String(fd.get('kategori') || 'makanan_berat'),
-        deskripsi: String(fd.get('deskripsi') || ''),
-        alamat: String(fd.get('alamat') || ''),
-        area: String(fd.get('area') || ''),
-        maps_url: String(fd.get('maps_url') || ''),
+        nama: String(fd.get("nama") || ""),
+        kategori: String(fd.get("kategori") || "makanan_berat"),
+        deskripsi: String(fd.get("deskripsi") || ""),
+        alamat: String(fd.get("alamat") || ""),
+        area: String(fd.get("area") || ""),
+        maps_url: String(fd.get("maps_url") || ""),
         logo_url: settingsDraft.logo_url,
         foto_url: settingsDraft.foto_url,
         allowPlaceholderLogo: true,
-        venue_id: String(fd.get('venue_id') || '') || null,
-        mode_toko: String(fd.get('mode_toko') || 'public'),
+        venue_id: String(fd.get("venue_id") || "") || null,
+        mode_toko: String(fd.get("mode_toko") || "public"),
         metode_aktif: {
-          take_away: Boolean(fd.get('mode_take_away')),
-          dine_in: Boolean(fd.get('mode_dine_in')),
-          pre_order: Boolean(fd.get('mode_pre_order')),
+          take_away: Boolean(fd.get("mode_take_away")),
+          dine_in: Boolean(fd.get("mode_dine_in")),
+          pre_order: Boolean(fd.get("mode_pre_order")),
         },
         jam_buka: jamBuka,
-        pakai_nomor_meja: Boolean(fd.get('pakai_nomor_meja')),
-        table_count: fd.get('table_count') ? Number(fd.get('table_count')) : undefined,
-        durasi_meja_menit: fd.get('durasi_meja_menit') ? Number(fd.get('durasi_meja_menit')) : 90,
+        pakai_nomor_meja: Boolean(fd.get("pakai_nomor_meja")),
+        table_count: fd.get("table_count") ? Number(fd.get("table_count")) : undefined,
+        durasi_meja_menit: fd.get("durasi_meja_menit") ? Number(fd.get("durasi_meja_menit")) : 90,
       });
 
       await saveStorePaymentSettings(updatedStore.id, {
         metodeAktif: {
-          tunai: Boolean(fd.get('pay_tunai')),
-          qris: Boolean(fd.get('pay_qris')),
-          transfer: Boolean(fd.get('pay_transfer')),
+          tunai: Boolean(fd.get("pay_tunai")),
+          qris: Boolean(fd.get("pay_qris")),
+          transfer: Boolean(fd.get("pay_transfer")),
         },
         qrisUrl: settingsDraft.qris_url,
-        namaMerchant: String(fd.get('nama_merchant') || ''),
-        bank: String(fd.get('bank') || ''),
-        noRekening: String(fd.get('no_rekening') || ''),
-        atasNama: String(fd.get('atas_nama') || ''),
+        namaMerchant: String(fd.get("nama_merchant") || ""),
+        bank: String(fd.get("bank") || ""),
+        noRekening: String(fd.get("no_rekening") || ""),
+        atasNama: String(fd.get("atas_nama") || ""),
       });
 
-      const pinVal = String(fd.get('pin') || '').trim();
+      const pinVal = String(fd.get("pin") || "").trim();
       if (pinVal) {
         await setStorePin(updatedStore.id, pinVal);
       }
 
-      addToast('Semua pengaturan toko & pembayaran berhasil disimpan!', 'ok');
+      addToast("Semua pengaturan toko & pembayaran berhasil disimpan!", "ok");
       renderApp();
       return;
     }
 
-    if (form.id === 'owner-expense-form') {
+    if (form.id === "owner-expense-form") {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       const fd = new FormData(form);
       await createExpense(profile.store.id, {
-        nama: String(fd.get('nama') || ''),
-        nominal: Number(fd.get('nominal')),
-        tanggal: String(fd.get('tanggal') || ''),
+        nama: String(fd.get("nama") || ""),
+        nominal: Number(fd.get("nominal")),
+        tanggal: String(fd.get("tanggal") || ""),
       });
-      addToast('Biaya operasional ditambahkan.', 'ok');
+      addToast("Biaya operasional ditambahkan.", "ok");
       renderApp();
       return;
     }
 
-    if (form.id === 'reject-proof-form') {
+    if (form.id === "reject-proof-form") {
       const fd = new FormData(form);
-      const ord = await rejectPaymentProof(form.dataset.orderId, String(fd.get('alasan') || ''));
+      const ord = await rejectPaymentProof(form.dataset.orderId, String(fd.get("alasan") || ""));
       closeModal();
       addToast(`Bukti bayar #${ord.kode} ditolak. Pelanggan diminta mengunggah ulang.`);
       renderApp();
       return;
     }
 
-    if (form.id === 'reject-order-form') {
+    if (form.id === "reject-order-form") {
       const fd = new FormData(form);
-      const ord = await updateOrderStatus(form.dataset.orderId, 'rejected', String(fd.get('alasan') || ''));
+      const ord = await updateOrderStatus(form.dataset.orderId, "rejected", String(fd.get("alasan") || ""));
       closeModal();
       addToast(`Pesanan #${ord.kode} ditolak dan stok dikembalikan.`);
       renderApp();
       return;
     }
 
-    if (form.id === 'quick-msg-form') {
+    if (form.id === "quick-msg-form") {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       const fd = new FormData(form);
-      const count = await sendQuickMessage(profile.store.id, String(fd.get('pesan') || ''), form.dataset.orderId || null);
+      const count = await sendQuickMessage(profile.store.id, String(fd.get("pesan") || ""), form.dataset.orderId || null);
       closeModal();
-      addToast(`Pesan cepat dikirim ke ${count} pesanan aktif.`, 'ok');
+      addToast(`Pesan cepat dikirim ke ${count} pesanan aktif.`, "ok");
       renderApp();
       return;
     }
 
-    if (form.id === 'pos-pin-unlock-form') {
+    if (form.id === "pos-pin-unlock-form") {
       const profile = getCurrentProfile();
       if (!profile?.store) return;
       const fd = new FormData(form);
-      const ok = await verifyStorePin(profile.store.id, String(fd.get('pin') || ''));
-      if (!ok) throw new Error('PIN Mode Kasir salah. (Demo PIN: 1234)');
+      const ok = await verifyStorePin(profile.store.id, String(fd.get("pin") || ""));
+      if (!ok) throw new Error("PIN Mode Kasir salah. (Demo PIN: 1234)");
       closeModal();
-      addToast('Mode Kasir dibuka.', 'ok');
-      navigate('/pos');
+      addToast("Mode Kasir dibuka.", "ok");
+      navigate("/pos");
       return;
     }
 
-    if (form.id === 'pos-exit-form') {
+    if (form.id === "pos-exit-form") {
       const fd = new FormData(form);
-      await lockPosModeWithOwnerPassword(String(fd.get('password') || ''));
+      await lockPosModeWithOwnerPassword(String(fd.get("password") || ""));
       closeModal();
-      addToast('Kembali ke Dashboard Merchant.', 'ok');
-      navigate('/owner/dashboard');
+      addToast("Kembali ke Dashboard Merchant.", "ok");
+      navigate("/owner/dashboard");
       return;
     }
 
-    if (form.id === 'admin-venue-form') {
+    if (form.id === "admin-venue-form") {
       const fd = new FormData(form);
       const venue = await adminSaveVenue({
         id: adminVenueDraft.id,
-        nama: String(fd.get('nama') || ''),
-        alamat: String(fd.get('alamat') || ''),
-        area: String(fd.get('area') || ''),
-        maps_url: String(fd.get('maps_url') || ''),
-        tableCount: Number(fd.get('tableCount') || 6),
+        nama: String(fd.get("nama") || ""),
+        alamat: String(fd.get("alamat") || ""),
+        area: String(fd.get("area") || ""),
+        maps_url: String(fd.get("maps_url") || ""),
+        tableCount: Number(fd.get("tableCount") || 6),
       });
-      Object.assign(adminVenueDraft, { id: null, nama: '', alamat: '', area: '', maps_url: '', tableCount: 8 });
-      addToast(`Foodcourt "${venue.nama}" & meja bersama disimpan.`, 'ok');
+      Object.assign(adminVenueDraft, { id: null, nama: "", alamat: "", area: "", maps_url: "", tableCount: 8 });
+      addToast(`Foodcourt "${venue.nama}" & meja bersama disimpan.`, "ok");
       renderApp();
     }
   } catch (err) {
-    addToast(err.message || 'Gagal memproses formulir.', 'err');
+    addToast(err.message || "Gagal memproses formulir.", "err");
   }
 }
 
 function applyHeroActUpdate() {
-  const centerPhone = document.getElementById('hero-center-phone');
-  const centerLabel = document.getElementById('hero-center-label');
-  const centerBody = document.getElementById('hero-center-body');
+  const centerPhone = document.getElementById("hero-center-phone");
+  const centerLabel = document.getElementById("hero-center-label");
+  const centerBody = document.getElementById("hero-center-body");
   if (!centerPhone || !centerLabel || !centerBody) return;
 
   const scene = renderHeroCenterPhoneContent(heroStageState.act);
-  centerPhone.classList.remove('theme-red', 'theme-sky', 'theme-cream', 'theme-amber');
+  centerPhone.classList.remove("theme-red", "theme-sky", "theme-cream", "theme-amber");
   centerPhone.classList.add(scene.themeClass);
   centerLabel.textContent = scene.label;
   centerBody.innerHTML = scene.html;
 
-  document.querySelectorAll('.stage-tab-pill[data-act]').forEach((btn) => {
-    btn.classList.toggle('is-active', Number(btn.dataset.act) === heroStageState.act);
+  document.querySelectorAll(".stage-tab-pill[data-act]").forEach((btn) => {
+    btn.classList.toggle("is-active", Number(btn.dataset.act) === heroStageState.act);
   });
 }
 
 function startHeroMotionLoop() {
-  const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const prefersReduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   if (prefersReduced) {
     heroStageState.paused = true;
     return;
   }
   setInterval(() => {
     if (heroStageState.paused || document.hidden) return;
-    if (getState().route !== '/') return;
+    if (getState().route !== "/") return;
     heroStageState.act = (heroStageState.act + 1) % 4;
     applyHeroActUpdate();
   }, 2800);
 }
 
 function renderBootScreen(message) {
-  const appEl = document.getElementById('app');
+  const appEl = document.getElementById("app");
   if (!appEl) return;
   appEl.innerHTML = `
     <div class="container page-section">
@@ -1602,25 +1579,28 @@ function renderBootScreen(message) {
 }
 
 async function init() {
-  const wantsLive = typeof window !== 'undefined' && Boolean(window.FINDINEER_USE_SUPABASE);
-  if (wantsLive) renderBootScreen('Menyambungkan ke Supabase…');
+  const wantsLive = typeof window !== "undefined" && Boolean(window.FINDINEER_USE_SUPABASE);
+  if (wantsLive) renderBootScreen("Menyambungkan ke Supabase…");
 
   const liveOk = await bootstrapLive();
   if (wantsLive) {
-    BACKEND_INTEGRATION_STATUS.mode = liveOk ? 'live-supabase' : 'frontend-demo';
-    if (!liveOk) addToast('Gagal menyambung Supabase. Memakai data demo.', 'err');
+    BACKEND_INTEGRATION_STATUS.mode = liveOk ? "live-supabase" : "frontend-demo";
+    if (!liveOk) addToast("Gagal menyambung Supabase. Memakai data demo.", "err");
   }
 
-  window.addEventListener('hashchange', renderApp);
+  window.addEventListener("hashchange", renderApp);
   subscribe(renderApp);
   bindEvents();
   renderApp();
   startHeroMotionLoop();
 
   // Bersihkan pembayaran digital yang melewati tenggat tanpa menunggu reload.
-  setInterval(() => {
-    sweepExpiredPayments().catch(() => {});
-  }, 5 * 60 * 1000);
+  setInterval(
+    () => {
+      sweepExpiredPayments().catch(() => {});
+    },
+    5 * 60 * 1000,
+  );
 }
 
 init();

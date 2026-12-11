@@ -4,7 +4,7 @@
  * matching the thick-outline Neo-Brutalist cartoon style from the visual references.
  */
 
-const INK = '#141414';
+const INK = "#141414";
 
 export const FOOD_ART = {
   // 1. Crispy Ayam Geprek / Main Rice Dish
@@ -91,18 +91,36 @@ export const HERO_TAKEAWAY_BOX = `
   </svg>
 `;
 
-export function getFoodArtForCategory(kategori, nama = '') {
-  const lower = String(nama || '').toLowerCase();
-  if (lower.includes('bakso') || lower.includes('soto') || lower.includes('mie')) {
+export function getFoodArtForCategory(kategori, nama = "") {
+  const lower = String(nama || "").toLowerCase();
+  if (lower.includes("bakso") || lower.includes("soto") || lower.includes("mie")) {
     return FOOD_ART.bowl;
   }
-  if (lower.includes('teh') || lower.includes('kopi') || lower.includes('es ') || lower.includes('jus') || lower.includes('jamu') || lower.includes('wedang') || lower.includes('american') || lower.includes('matcha')) {
+  if (
+    lower.includes("teh") ||
+    lower.includes("kopi") ||
+    lower.includes("es ") ||
+    lower.includes("jus") ||
+    lower.includes("jamu") ||
+    lower.includes("wedang") ||
+    lower.includes("american") ||
+    lower.includes("matcha")
+  ) {
     return FOOD_ART.drink;
   }
-  if (lower.includes('kue') || lower.includes('roti') || lower.includes('martabak') || lower.includes('croissant') || lower.includes('risol') || lower.includes('tempe') || lower.includes('tahu') || lower.includes('kerupuk')) {
+  if (
+    lower.includes("kue") ||
+    lower.includes("roti") ||
+    lower.includes("martabak") ||
+    lower.includes("croissant") ||
+    lower.includes("risol") ||
+    lower.includes("tempe") ||
+    lower.includes("tahu") ||
+    lower.includes("kerupuk")
+  ) {
     return FOOD_ART.snack;
   }
-  if (kategori === 'kopi_minuman') return FOOD_ART.drink;
-  if (kategori === 'jajanan_kue') return FOOD_ART.snack;
+  if (kategori === "kopi_minuman") return FOOD_ART.drink;
+  if (kategori === "jajanan_kue") return FOOD_ART.snack;
   return FOOD_ART.main;
 }

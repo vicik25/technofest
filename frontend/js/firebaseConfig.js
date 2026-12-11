@@ -13,22 +13,16 @@
  * Notification API browser (notifikasi lokal) tanpa FCM.
  */
 export const FIREBASE_CONFIG = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: "",
 };
 
-export const FCM_VAPID_KEY = '';
+export const FCM_VAPID_KEY = "";
 
 export function isFcmConfigured() {
-  return Boolean(
-    FIREBASE_CONFIG.apiKey &&
-      FIREBASE_CONFIG.projectId &&
-      FIREBASE_CONFIG.messagingSenderId &&
-      FIREBASE_CONFIG.appId &&
-      FCM_VAPID_KEY
-  );
+  return Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.messagingSenderId && FIREBASE_CONFIG.appId && FCM_VAPID_KEY);
 }
