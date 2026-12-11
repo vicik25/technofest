@@ -257,6 +257,33 @@ export function buildWhatsAppLink(noWa, text = '') {
   return `https://wa.me/${clean}?text=${encodeURIComponent(text)}`;
 }
 
+/**
+ * Resolves relative asset filenames stored in DB (e.g. 'dish-showcase.svg', 'brand-mark.svg')
+ * or validates http/https/data URLs so broken image icons never appear.
+ */
+export function resolveMediaUrl(rawUrl) {
+  const val = String(rawUrl || '').trim();
+  if (!val) return '';
+  if (val === 'dish-showcase.svg') return './assets/images/dish-showcase.svg';
+  if (val === 'brand-mark.svg') return './assets/icons/brand-mark.svg';
+  if (val.startsWith('data:image/') || val.startsWith('https://') || val.startsWith('http://') || val.startsWith('./') || val.startsWith('/')) {
+    return val;
+  }
+  return '';
+}
+
+export function dataUrlToFile(dataUrl, baseName = 'image') {
+  const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataUrl || '');
+  if (!match) throw new Error('Format gambar tidak dikenali.');
+  const mime = match[1] || 'image/jpeg';
+  const payload = match[3] || '';
+  const raw = match[2] ? atob(payload) : decodeURIComponent(payload);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[mime] || 'jpg';
+  return new File([bytes], `${baseName}.${ext}`, { type: mime });
+}
+
 export function playNotificationChime() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;

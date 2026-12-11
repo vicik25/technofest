@@ -287,7 +287,7 @@ export function generateQrMatrix(text) {
   return bestMatrix;
 }
 
-export function renderQrSvg(text, { size = 180, fg = '#112452', bg = '#FFFFFF', label = 'QR Code' } = {}) {
+export function renderQrSvg(text, { size = 180, fg = '#292521', bg = '#FFFFFF', label = 'QR Code' } = {}) {
   const matrix = generateQrMatrix(text);
   const n = matrix.length;
   const pad = 2;

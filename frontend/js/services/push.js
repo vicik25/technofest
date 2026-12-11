@@ -1,15 +1,5 @@
 /**
- * push.js — pendaftaran Web Push FCM.
- *
- * Alur:
- *   1. Minta izin Notification.
- *   2. Bila Firebase dikonfigurasi, daftarkan service worker FCM dan ambil token.
- *   3. Simpan token ke tabel `push_tokens` lewat backend/api/notifications.js.
- *   4. DB trigger `enqueue_push_for_notification` memasukkan push ke `push_queue`.
- *   5. Edge Function `send-fcm` mengirim ke FCM HTTP v1.
- *
- * Tanpa konfigurasi Firebase, aplikasi tetap memakai notifikasi lokal browser
- * dan riwayat Realtime di dalam aplikasi.
+ * push.js — pendaftaran Web Push FCM + fallback Notification API browser.
  */
 import { isLive, liveRegisterPushToken } from './liveBackend.js';
 import { FCM_VAPID_KEY, FIREBASE_CONFIG, isFcmConfigured } from './firebaseConfig.js';
@@ -26,7 +16,7 @@ function showLocalNotification(title, body) {
       });
     }
   } catch {
-    // abaikan
+    // abaikan jika Notification API dibatasi konteks
   }
 }
 
@@ -56,7 +46,7 @@ export async function registerPushNotifications() {
     return {
       ok: true,
       mode: 'local',
-      message: 'Notifikasi browser aktif. Isi frontend/js/firebaseConfig.js untuk push FCM penuh.',
+      message: 'Notifikasi browser aktif. Isi frontend/js/services/firebaseConfig.js untuk push FCM penuh.',
     };
   }
 

@@ -1,27 +1,19 @@
 /**
- * liveBackend.js — jembatan mode live Supabase untuk auth + marketplace.
- *
- * Frontend ini merender halaman secara sinkron, sedangkan backend/api.js
- * sepenuhnya async. Agar tidak perlu mengubah seluruh view, modul ini
- * memuat data marketplace sekali saat aplikasi dibuka (bootstrap) lalu
- * menyimpannya sebagai cache. View tetap membaca cache secara sinkron.
- *
- * Yang sudah live:
- *   - login / logout / sesi / profil (Supabase Auth)
- *   - daftar foodcourt, daftar toko, detail toko, produk, ulasan, meja
- *   - pendaftaran pelanggan & pemilik + pembuatan profil toko
- *   - checkout, riwayat pesanan, bukti bayar, konfirmasi/tolak, ulasan
- *   - pengaturan QRIS/rekening toko, notifikasi, ringkasan laporan
- *   - POS, produk + HPP, laporan/biaya, simulasi, PIN kasir
- *   - dashboard admin: verifikasi toko, moderasi ulasan, foodcourt
- *   - batas waktu pembayaran + push FCM (lihat migrasi 16)
- *
- * Modul ini menyimpan cache agar view tetap dapat membaca data secara sinkron,
- * lalu menyelaraskan `state.db` (hydrateLocalDb) supaya komponen lama ikut live.
+ * liveBackend.js — Jembatan mode live Supabase untuk auth, marketplace, owner, POS & admin.
+ * Menyimpan cache agar view tetap sinkron sambil menyelaraskan state.db.
  */
 
-import { getState, notifyState, persistActiveVenueBooking, persistSession } from './state.js';
-import { isStoreOpenNow } from './utils.js';
+import { getState, notifyState, persistActiveVenueBooking, persistSession } from '../state.js';
+import { dataUrlToFile, isStoreOpenNow } from '../utils.js';
+
+let activeAuthOp = 0;
+
+function withTimeout(promise, ms = 8500, label = 'Permintaan jaringan kehabisan waktu.') {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(label)), ms)),
+  ]);
+}
 
 const DEMO_ACCOUNTS = {
   customer: { noWa: '6281300000001', password: 'password123' },
@@ -45,16 +37,14 @@ const live = {
   storeOrdersByStore: new Map(),
   paymentInfoByStore: new Map(),
   notifications: [],
-  // Workspace pemilik
   ownerProductsByStore: new Map(),
   expensesByStore: new Map(),
   reportsByKey: new Map(),
-  // Workspace admin
+  productAvgVolByKey: new Map(),
   adminStores: [],
   adminProfiles: [],
   adminReviews: [],
   adminTables: [],
-  // Pengaturan & pembersihan
   paymentTimeoutMinutes: 60,
   lastExpiryCheck: 0,
 };
@@ -68,13 +58,13 @@ function authErrorMessage(err) {
     return 'Nomor WhatsApp ini sudah terdaftar. Silakan masuk.';
   }
   if (/Email not confirmed/i.test(message)) {
-    return 'Email internal belum dikonfirmasi. Matikan opsi "Confirm email" di Supabase Auth.';
+    return 'Konfirmasi akun email belum aktif. Hubungi admin sistem jika kendala berlanjut.';
   }
   if (/email_address_invalid/i.test(message)) {
-    return 'Supabase menolak format email internal. Periksa format email semu di backend.';
+    return 'Format identitas WhatsApp belum diterima oleh layanan autentikasi.';
   }
   if (/over_email_send_rate_limit/i.test(message)) {
-    return 'Batas kirim email Supabase tercapai. Matikan "Confirm email" atau tunggu beberapa menit.';
+    return 'Batas percobaan masuk sementara tercapai. Tunggu beberapa menit lalu coba lagi.';
   }
   return message;
 }
@@ -115,18 +105,6 @@ function syncLocalSession(profile) {
   persistSession();
 }
 
-function sortStores(list, sortBy) {
-  const sorted = list.slice();
-  if (sortBy === 'newest') {
-    sorted.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-  } else if (sortBy === 'az') {
-    sorted.sort((a, b) => (a.nama || '').localeCompare(b.nama || '', 'id'));
-  } else {
-    sorted.sort((a, b) => (b.rating_avg || 0) - (a.rating_avg || 0) || (b.rating_count || 0) - (a.rating_count || 0));
-  }
-  return sorted;
-}
-
 async function loadMarketplaceData() {
   const { api, supabase } = live;
   const [venuesRes, storesRes] = await Promise.all([
@@ -162,7 +140,6 @@ async function loadMarketplaceData() {
   const tablesByStore = new Map();
   await Promise.all(
     enrichedStores.map(async (store) => {
-      // Meja hanya untuk kedai non-foodcourt yang mengaktifkan nomor meja
       if (store.venue_id || !store.pakai_nomor_meja) {
         tablesByStore.set(store.id, []);
         return;
@@ -243,37 +220,41 @@ export function getLiveSharedTables(venueId) {
   return live.sharedTablesByVenue.get(venueId) || [];
 }
 
-/**
- * Memuat sesi + seluruh data marketplace dari Supabase.
- * @returns {Promise<boolean>} true jika mode live aktif.
- */
 export async function bootstrapLive() {
   if (typeof window === 'undefined' || !window.FINDINEER_USE_SUPABASE) return false;
+  const op = ++activeAuthOp;
 
   try {
-    const api = await import('../../backend/api.js');
-    const { supabase } = await import('../../backend/supabaseClient.js');
+    const api = await import('../../../backend/api.js');
+    const { supabase } = await import('../../../backend/supabaseClient.js');
+    if (op !== activeAuthOp) return live.enabled;
     live.api = api;
     live.supabase = supabase;
 
-    const session = await api.getSession();
+    const session = await withTimeout(api.getSession(), 6500);
+    if (op !== activeAuthOp) return live.enabled;
     if (session?.user) {
-      live.profile = await api.getCurrentProfile();
+      live.profile = await withTimeout(api.getCurrentProfile(), 6500);
+      if (op !== activeAuthOp) return live.enabled;
       syncLocalSession(live.profile);
     }
 
-    await loadMarketplaceData();
-    await loadUserData();
+    await withTimeout(loadMarketplaceData(), 8500);
+    if (op !== activeAuthOp) return live.enabled;
+    await withTimeout(loadUserData(op), 8500);
+    if (op !== activeAuthOp) return live.enabled;
     live.enabled = true;
     live.ready = true;
     live.error = null;
 
-    await maybeExpirePayments(true);
     hydrateLocalDb();
     startRealtime();
+    setTimeout(() => {
+      if (op === activeAuthOp) maybeExpirePayments(true).catch(() => {});
+    }, 500);
     return true;
   } catch (err) {
-    console.warn('[live] Supabase tidak aktif, memakai data demo:', err);
+    console.warn('[live] Memakai mode lokal:', err);
     live.enabled = false;
     live.ready = true;
     live.error = err;
@@ -284,29 +265,50 @@ export async function bootstrapLive() {
 export async function refreshLiveMarketplace() {
   if (!live.enabled) return;
   await loadMarketplaceData();
+  hydrateLocalDb();
+  notifyState();
 }
 
 export async function liveSignIn({ noWa, password }) {
+  const op = ++activeAuthOp;
+  cleanupRealtime();
+  clearUserData();
+  live.profile = null;
+  syncLocalSession(null);
+
   try {
-    await live.api.signInWithWa({ noWa, password });
+    await withTimeout(live.api.signInWithWa({ noWa, password }), 8500);
   } catch (err) {
     throw new Error(authErrorMessage(err));
   }
-  live.profile = await live.api.getCurrentProfile();
+  if (op !== activeAuthOp) return live.profile;
+
+  const nextProfile = await withTimeout(live.api.getCurrentProfile(), 8500);
+  if (op !== activeAuthOp) return live.profile;
+  live.profile = nextProfile;
   syncLocalSession(live.profile);
-  await loadUserData();
+  await loadUserData(op);
+  if (op !== activeAuthOp) return live.profile;
   hydrateLocalDb();
-  await maybeExpirePayments(true);
   startRealtime();
+  setTimeout(() => {
+    if (op === activeAuthOp) maybeExpirePayments(true).catch(() => {});
+  }, 500);
   return live.profile;
 }
 
 export async function liveSignUpAccount({ nama, noWa, password, role = 'customer' }) {
+  const op = ++activeAuthOp;
+  cleanupRealtime();
+  clearUserData();
+  live.profile = null;
+
   try {
-    await live.api.signUpCustomer({ nama, noWa, password });
+    await withTimeout(live.api.signUpCustomer({ nama, noWa, password }), 8500);
   } catch (err) {
     throw new Error(authErrorMessage(err));
   }
+  if (op !== activeAuthOp) return live.profile;
 
   if (role === 'owner') {
     const { error } = await live.supabase.rpc('upgrade_to_owner', {
@@ -315,29 +317,54 @@ export async function liveSignUpAccount({ nama, noWa, password, role = 'customer
     });
     if (error) throw new Error(authErrorMessage(error));
   }
+  if (op !== activeAuthOp) return live.profile;
 
-  live.profile = await live.api.getCurrentProfile();
+  const nextProfile = await withTimeout(live.api.getCurrentProfile(), 8500);
+  if (op !== activeAuthOp) return live.profile;
+  live.profile = nextProfile;
   syncLocalSession(live.profile);
-  await loadUserData();
+  await loadUserData(op);
+  if (op !== activeAuthOp) return live.profile;
   hydrateLocalDb();
-  await maybeExpirePayments(true);
   startRealtime();
   return live.profile;
 }
 
 export async function liveSignOut() {
+  ++activeAuthOp;
   cleanupRealtime();
-  await live.api.signOut();
   live.profile = null;
   clearUserData();
   syncLocalSession(null);
   hydrateLocalDb();
+  try {
+    await withTimeout(live.api.signOut(), 4000);
+  } catch {
+    // Lokal sesi sudah dibersihkan
+  }
 }
 
 export async function liveDemoLogin(role) {
   const account = DEMO_ACCOUNTS[role];
   if (!account) throw new Error('Akun demo tidak ditemukan.');
   return liveSignIn(account);
+}
+
+export async function liveUpdateProfileName(nama) {
+  if (!live.profile) throw new Error('Silakan masuk terlebih dahulu.');
+  const clean = (nama || '').trim();
+  if (!clean) throw new Error('Nama lengkap wajib diisi.');
+  const { data, error } = await live.supabase
+    .from('profiles')
+    .update({ nama: clean })
+    .eq('id', live.profile.id)
+    .select()
+    .single();
+  if (error) throw error;
+  live.profile = { ...live.profile, ...data };
+  hydrateLocalDb();
+  notifyState();
+  return live.profile;
 }
 
 export async function liveRegisterOrUpdateStore(input) {
@@ -347,6 +374,22 @@ export async function liveRegisterOrUpdateStore(input) {
   const venueId = input.venue_id || null;
   const pakaiNomorMeja = venueId ? false : Boolean(input.pakai_nomor_meja ?? existing?.pakai_nomor_meja ?? false);
   const durasiMejaMenit = Math.max(15, Number(input.durasi_meja_menit ?? existing?.durasi_meja_menit ?? 90) || 90);
+
+  let nextLogo = input.logo_url !== undefined ? input.logo_url : existing?.logo_url || '';
+  let nextBanner = input.foto_url !== undefined ? input.foto_url : existing?.foto_url || null;
+  if (nextBanner === '') nextBanner = null;
+
+  if (isDataUrl(nextLogo)) {
+    nextLogo = existing
+      ? await uploadStoreImage(existing.id, 'brand', nextLogo, 'logo')
+      : await uploadOwnerImage(live.profile.id, nextLogo, 'logo');
+  }
+  if (isDataUrl(nextBanner)) {
+    nextBanner = existing
+      ? await uploadStoreImage(existing.id, 'brand', nextBanner, 'banner')
+      : await uploadOwnerImage(live.profile.id, nextBanner, 'banner');
+  }
+
   const storeData = {
     nama: input.nama,
     kategori: input.kategori,
@@ -354,8 +397,8 @@ export async function liveRegisterOrUpdateStore(input) {
     alamat: input.alamat,
     area: input.area,
     maps_url: input.maps_url,
-    logo_url: input.logo_url,
-    foto_url: input.foto_url,
+    logo_url: nextLogo,
+    foto_url: nextBanner,
     mode_toko: input.mode_toko,
     venue_id: venueId,
     jam_buka: input.jam_buka || existing?.jam_buka || defaultJamBuka(),
@@ -372,22 +415,8 @@ export async function liveRegisterOrUpdateStore(input) {
     preorder_min_jam: input.preorder_min_jam ?? existing?.preorder_min_jam ?? 24,
   };
 
-  // Gambar dari form masih berupa data URL; unggah ke Storage agar database
-  // hanya menyimpan URL publik yang ringkas.
-  if (isDataUrl(storeData.logo_url)) {
-    storeData.logo_url = existing
-      ? await uploadStoreImage(existing.id, 'brand', storeData.logo_url, 'logo')
-      : await uploadOwnerImage(live.profile.id, storeData.logo_url, 'logo');
-  }
-  if (isDataUrl(storeData.foto_url)) {
-    storeData.foto_url = existing
-      ? await uploadStoreImage(existing.id, 'brand', storeData.foto_url, 'banner')
-      : await uploadOwnerImage(live.profile.id, storeData.foto_url, 'banner');
-  }
-
   let store;
   if (existing) {
-    // Private POS langsung aktif; kembali ke Public harus menunggu verifikasi admin.
     if (storeData.mode_toko === 'private') {
       storeData.status_verifikasi = 'approved';
       storeData.alasan_tolak = null;
@@ -412,7 +441,6 @@ export async function liveRegisterOrUpdateStore(input) {
     });
   }
 
-  // Sinkronkan baris `store_tables` untuk toko mandiri (non-foodcourt)
   try {
     const syncedTables = await live.api.syncStoreTables(store.id, {
       enabled: Boolean(!store.venue_id && store.pakai_nomor_meja),
@@ -447,24 +475,9 @@ export async function liveRegisterOrUpdateStore(input) {
   return store;
 }
 
-// ==========================================================================
-// PESANAN, PEMBAYARAN, ULASAN, NOTIFIKASI
-// ==========================================================================
-
 function firstOf(value) {
   if (Array.isArray(value)) return value[0] || null;
   return value || null;
-}
-
-function dataUrlToFile(dataUrl, baseName = 'image') {
-  const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataUrl || '');
-  if (!match) throw new Error('Format gambar tidak dikenali.');
-  const mime = match[1] || 'image/jpeg';
-  const raw = match[2] ? atob(match[3]) : decodeURIComponent(match[3]);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[mime] || 'jpg';
-  return new File([bytes], `${baseName}.${ext}`, { type: mime });
 }
 
 function mapOrder(row) {
@@ -517,6 +530,7 @@ function clearUserData() {
   live.ownerProductsByStore = new Map();
   live.expensesByStore = new Map();
   live.reportsByKey = new Map();
+  live.productAvgVolByKey = new Map();
   live.adminStores = [];
   live.adminProfiles = [];
   live.adminReviews = [];
@@ -563,15 +577,11 @@ async function loadMyOrders() {
     await attachProofUrls(orders);
     attachQuickMessages(orders);
     live.myOrders = orders;
-    syncActiveVenueBooking();
+    persistActiveVenueBooking(null);
   } catch (err) {
     console.warn('[live] gagal memuat pesanan pelanggan', err);
     live.myOrders = [];
   }
-}
-
-function syncActiveVenueBooking() {
-  persistActiveVenueBooking(null);
 }
 
 async function loadStoreOrders(storeId) {
@@ -587,10 +597,6 @@ async function loadStoreOrders(storeId) {
     console.warn('[live] gagal memuat pesanan toko', storeId, err);
   }
 }
-
-// ==========================================================================
-// WORKSPACE PEMILIK: PRODUK, LAPORAN, BIAYA, SIMULASI
-// ==========================================================================
 
 function jakartaToday() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -639,7 +645,7 @@ function emptyReport() {
   };
 }
 
-function mapReport(storeId, raw, expenses) {
+function mapReport(raw, expenses) {
   const summary = raw?.summary || {};
   const days = Array.isArray(raw?.daily_series) ? raw.daily_series : [];
   const totalDays = days.length;
@@ -728,12 +734,13 @@ async function loadOwnerTables(storeId) {
       ? live.profile.store
       : live.stores.find((s) => s.id === storeId);
   if (!store) return;
+  if (store.venue_id) {
+    live.tablesByStore.set(storeId, []);
+    return;
+  }
   try {
-    let query = live.supabase.from('store_tables').select('*').eq('aktif', true);
-    query = store.venue_id ? query.eq('venue_id', store.venue_id) : query.eq('store_id', storeId);
-    const { data, error } = await query.order('nomor', { ascending: true });
-    if (error) throw error;
-    live.tablesByStore.set(storeId, (data || []).map(mapTable));
+    const rows = await live.api.fetchOwnerStoreTables(storeId);
+    live.tablesByStore.set(storeId, (rows || []).map(mapTable));
   } catch (err) {
     console.warn('[live] gagal memuat meja pemilik', storeId, err);
     if (!live.tablesByStore.has(storeId)) live.tablesByStore.set(storeId, []);
@@ -749,7 +756,7 @@ async function loadReport(storeId, options = {}, force = false) {
   const expenses = live.expensesByStore.get(storeId) || [];
   try {
     const raw = await live.api.getReport(storeId, start, end, source);
-    const mapped = mapReport(storeId, raw, expenses);
+    const mapped = mapReport(raw, expenses);
     live.reportsByKey.set(key, mapped);
     return mapped;
   } catch (err) {
@@ -774,47 +781,39 @@ async function loadOwnerData(storeId) {
   );
 }
 
-// ==========================================================================
-// WORKSPACE ADMIN
-// ==========================================================================
-
-async function loadAdminData() {
+async function loadAdminData(op = activeAuthOp) {
   if (!live.profile || live.profile.role !== 'admin') return;
   const [stores, profiles, reviews, tablesRes] = await Promise.all([
-    live.api.fetchAdminStores().catch((err) => {
+    withTimeout(live.api.fetchAdminStores(), 7500).catch((err) => {
       console.warn('[live] gagal memuat daftar toko admin', err);
       return [];
     }),
-    live.api.fetchAdminProfiles().catch((err) => {
+    withTimeout(live.api.fetchAdminProfiles(), 7500).catch((err) => {
       console.warn('[live] gagal memuat profil admin', err);
       return [];
     }),
-    live.api.fetchAdminReviews().catch((err) => {
+    withTimeout(live.api.fetchAdminReviews(), 7500).catch((err) => {
       console.warn('[live] gagal memuat ulasan admin', err);
       return [];
     }),
-    // Admin perlu melihat meja nonaktif juga agar jumlah meja saat diedit akurat.
-    live.supabase
-      .from('store_tables')
-      .select('*')
-      .order('nomor', { ascending: true })
-      .then(({ data, error }) => {
-        if (error) {
-          console.warn('[live] gagal memuat semua meja admin', error);
-          return [];
-        }
-        return (data || []).map(mapTable);
-      }),
+    withTimeout(
+      live.supabase
+        .from('store_tables')
+        .select('*')
+        .order('nomor', { ascending: true })
+        .then(({ data, error }) => {
+          if (error) return [];
+          return (data || []).map(mapTable);
+        }),
+      7500
+    ).catch(() => []),
   ]);
+  if (op !== activeAuthOp) return;
   live.adminStores = stores;
   live.adminProfiles = profiles;
   live.adminReviews = reviews;
   live.adminTables = tablesRes;
 }
-
-// ==========================================================================
-// HIDRASI state.db UNTUK VIEW YANG MEMBACA DATA SINKRON
-// ==========================================================================
 
 function hydrateLocalDb() {
   if (!live.enabled) return;
@@ -891,10 +890,6 @@ function hydrateLocalDb() {
   db.venues = live.venues.map((v) => ({ ...v }));
 }
 
-// ==========================================================================
-// PEMBERSIHAN PEMBAYARAN KEDALUWARSA + REALTIME
-// ==========================================================================
-
 async function maybeExpirePayments(force = false) {
   if (!live.enabled || !live.profile) return 0;
   const now = Date.now();
@@ -913,10 +908,10 @@ async function maybeExpirePayments(force = false) {
 let realtimeChannels = [];
 let refreshTimer = null;
 
-function cleanupRealtime() {
+export function cleanupRealtime() {
   for (const channel of realtimeChannels) {
     try {
-      live.supabase.removeChannel(channel);
+      live.supabase?.removeChannel(channel);
     } catch {
       // abaikan
     }
@@ -950,34 +945,27 @@ function startRealtime() {
   realtimeChannels.push(live.api.subscribeNotifications(live.profile.id, scheduleLiveRefresh));
 }
 
-async function loadUserData() {
+async function loadUserData(op = activeAuthOp) {
   clearUserData();
   if (!live.profile) {
     hydrateLocalDb();
     return;
   }
-  await loadNotifications();
+  await withTimeout(loadNotifications(), 6000).catch(() => {});
+  if (op !== activeAuthOp || !live.profile) return;
   if (live.profile.role === 'owner') {
     persistActiveVenueBooking(null);
     const storeId = live.profile.store?.id;
     if (storeId) {
-      await loadOwnerData(storeId);
-      const store = live.profile.store;
-      if (!store.venue_id && store.pakai_nomor_meja) {
-        try {
-          const ownerTables = await live.api.fetchOwnerStoreTables(storeId);
-          live.tablesByStore.set(storeId, (ownerTables || []).map(mapTable));
-        } catch (err) {
-          console.warn('[live] gagal memuat meja pemilik', storeId, err);
-        }
-      }
+      await withTimeout(loadOwnerData(storeId), 8500).catch(() => {});
     }
   } else if (live.profile.role === 'admin') {
     persistActiveVenueBooking(null);
-    await loadAdminData();
+    await loadAdminData(op);
   } else if (live.profile.role === 'customer') {
-    await loadMyOrders();
+    await withTimeout(loadMyOrders(), 8000).catch(() => {});
   }
+  if (op !== activeAuthOp) return;
   hydrateLocalDb();
 }
 
@@ -1050,7 +1038,7 @@ export async function liveCreateOrder(input) {
   if (!live.profile) throw new Error('Silakan masuk atau daftar sebelum membuat pesanan.');
   const result = await live.api.createOrder(input);
   await Promise.all([refreshOrderData(), refreshLiveStoreById(input.storeId)]);
-  const created =
+  return (
     live.myOrders.find((order) => order.id === result.order_id) || {
       id: result.order_id,
       kode: result.kode,
@@ -1077,8 +1065,8 @@ export async function liveCreateOrder(input) {
       review: null,
       quick_messages: [],
       table_nomor: null,
-    };
-  return created;
+    }
+  );
 }
 
 export async function liveUploadPaymentProof(orderId, file) {
@@ -1143,6 +1131,15 @@ export async function liveSaveStorePaymentSettings(storeId, input) {
   return getLivePaymentInfo(storeId);
 }
 
+export async function liveMarkNotificationRead(notificationId) {
+  if (!live.profile || !notificationId) return;
+  await live.api.markNotificationRead(notificationId);
+  live.notifications = live.notifications.map((n) =>
+    n.id === notificationId ? { ...n, sudah_dibaca: true } : n
+  );
+  hydrateLocalDb();
+}
+
 export async function liveMarkAllNotificationsRead() {
   if (!live.profile) return;
   const unread = live.notifications.filter((n) => !n.sudah_dibaca);
@@ -1157,11 +1154,8 @@ export async function liveMarkAllNotificationsRead() {
   live.notifications = live.notifications.map((n) =>
     n.user_id === live.profile.id ? { ...n, sudah_dibaca: true } : n
   );
+  hydrateLocalDb();
 }
-
-// ==========================================================================
-// GETTER SINKRON (dipakai view)
-// ==========================================================================
 
 export function getLiveOwnerProducts(storeId) {
   return live.ownerProductsByStore.get(storeId) || [];
@@ -1175,7 +1169,24 @@ export function getLiveReport(storeId, options = {}) {
   return live.reportsByKey.get(reportCacheKey(storeId, options)) || emptyReport();
 }
 
+export async function liveFetchProductAvgVolume(storeId, productId) {
+  if (!live.enabled || !live.api?.getProductAvgVolume) return null;
+  const key = `${storeId}:${productId}`;
+  try {
+    const avg = await live.api.getProductAvgVolume(storeId, productId);
+    live.productAvgVolByKey.set(key, { value: Number(avg) || 1, source: 'rpc' });
+    return Number(avg) || 1;
+  } catch (err) {
+    console.warn('[live] gagal mengambil rata-rata volume 30 hari via RPC', err);
+    return null;
+  }
+}
+
 export function getLiveProductAvgVolume(storeId, productId) {
+  const key = `${storeId}:${productId}`;
+  const cached = live.productAvgVolByKey.get(key);
+  if (cached) return cached;
+
   const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
   const orders = live.storeOrdersByStore.get(storeId) || [];
   let qty = 0;
@@ -1186,7 +1197,7 @@ export function getLiveProductAvgVolume(storeId, productId) {
       if (item.product_id === productId) qty += Number(item.qty) || 0;
     }
   }
-  return Math.max(1, Math.round(qty / 30));
+  return { value: Math.max(1, Math.round(qty / 30)), source: qty > 0 ? 'orders-cache' : 'default' };
 }
 
 export function getLiveAdminStores() {
@@ -1205,20 +1216,10 @@ export function getLivePaymentTimeoutMinutes() {
   return live.paymentTimeoutMinutes;
 }
 
-// ==========================================================================
-// AKSI PEMILIK (async)
-// ==========================================================================
-
 export async function liveEnsureReport(storeId, options = {}) {
   const report = await loadReport(storeId, options, true);
   hydrateLocalDb();
   return report;
-}
-
-export async function liveRefreshOwnerData(storeId) {
-  await loadOwnerData(storeId);
-  hydrateLocalDb();
-  notifyState();
 }
 
 export async function liveSetStorePin(storeId, pin) {
@@ -1339,10 +1340,6 @@ export async function liveCreateExpense(storeId, { nama, nominal, tanggal }) {
   notifyState();
   return created;
 }
-
-// ==========================================================================
-// AKSI ADMIN (async)
-// ==========================================================================
 
 export async function liveAdminVerifyStore(storeId, decision, alasan = '') {
   const store = await live.api.adminVerifyStore(storeId, decision, alasan);
