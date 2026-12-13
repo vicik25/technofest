@@ -1184,8 +1184,13 @@ export async function liveFetchProductAvgVolume(storeId, productId) {
   const key = `${storeId}:${productId}`;
   try {
     const avg = await live.api.getProductAvgVolume(storeId, productId);
-    live.productAvgVolByKey.set(key, { value: Number(avg) || 1, source: 'rpc' });
-    return Number(avg) || 1;
+    const value = Number(avg);
+    const average = Number.isFinite(value) && value > 0 ? value : 0;
+    live.productAvgVolByKey.set(key, {
+      value: average,
+      source: average > 0 ? 'rpc' : 'no-sales',
+    });
+    return average;
   } catch (err) {
     console.warn('[live] gagal mengambil rata-rata volume 30 hari via RPC', err);
     return null;
@@ -1207,7 +1212,8 @@ export function getLiveProductAvgVolume(storeId, productId) {
       if (item.product_id === productId) qty += Number(item.qty) || 0;
     }
   }
-  return { value: Math.max(1, Math.round(qty / 30)), source: qty > 0 ? 'orders-cache' : 'default' };
+  if (qty > 0) return { value: qty / 30, source: 'orders-cache' };
+  return { value: 15, source: 'default-estimate' };
 }
 
 export function getLiveAdminStores() {

@@ -84,7 +84,12 @@ import { productFormDraft, renderOwnerProducts } from './pages/merchantProductsP
 import { renderOwnerOrders } from './pages/merchantOrdersPage.js';
 import { renderOwnerReports, reportFilterDraft } from './pages/merchantReportsPage.js';
 import { renderOwnerSettings, settingsDraft } from './pages/merchantSettingsPage.js';
-import { renderOwnerSimulation, simulationDraft, syncSimulationForProduct } from './pages/simulationPage.js';
+import {
+  getSimulationPriceChanges,
+  renderOwnerSimulation,
+  simulationDraft,
+  syncSimulationForProduct,
+} from './pages/simulationPage.js';
 import { posFilterDraft, renderPosPage } from './pages/posPage.js';
 import { adminFilterDraft, adminVenueDraft, renderAdminPage } from './pages/adminPage.js';
 
@@ -95,6 +100,10 @@ const uiState = {
   ordersTab: 'active',
   openReviewOrderId: null,
 };
+
+const NOTIFICATION_REMINDER_INTERVAL_MS = 2 * 24 * 60 * 60 * 1000;
+const NOTIFICATION_REMINDER_STORAGE_PREFIX = 'findineer_notification_reminder_v1:';
+const shownNotificationReminders = new Set();
 
 let demoLoginSeq = 0;
 let routeLoadSeq = 0;
@@ -120,9 +129,12 @@ async function prepareDataForPath(path) {
   const profile = getCurrentProfile();
   if (path === '/owner/dashboard') {
     if (profile?.store) {
-      await prepareStoreReport(profile.store.id, {
-        period: reportFilterDraft.period === 'custom' ? '7d' : reportFilterDraft.period,
-      });
+      await Promise.all([
+        prepareStoreReport(profile.store.id, {
+          period: reportFilterDraft.period === 'custom' ? '7d' : reportFilterDraft.period,
+        }),
+        prepareStoreReport(profile.store.id, { period: 'today' }),
+      ]);
     }
   } else if (path === '/owner/reports') {
     if (profile?.store) {
@@ -130,8 +142,16 @@ async function prepareDataForPath(path) {
     }
   } else if (path === '/owner/simulation') {
     if (profile?.store) {
-      await prepareStoreReport(profile.store.id, { period: '30d' });
+      const products = fetchOwnerProducts(profile.store.id).filter((product) => product.aktif);
+      await Promise.all([
+        prepareStoreReport(profile.store.id, { period: '30d' }),
+        prepareStoreReport(profile.store.id, { period: 'today' }),
+        ...products.map((product) => prepareProductAvgVolume(profile.store.id, product.id)),
+      ]);
     }
+  } else if (path === '/pos' && profile?.store) {
+    await prepareStoreReport(profile.store.id, { period: 'today' });
+    await prepareStoreReport(profile.store.id, { period: '30d' });
   }
 }
 
@@ -222,6 +242,11 @@ function resetTransientDrafts() {
     variableCostPerUnit: 0,
     volumePerDay: 15,
     fixedCostMonthly: 3000000,
+    scope: 'single',
+    tab: 'scenario',
+    priceChangePercent: 10,
+    selectedProductIds: null,
+    hppEdited: false,
   });
   Object.assign(posFilterDraft, { search: '', category: 'all' });
   Object.assign(adminVenueDraft, { id: null, nama: '', alamat: '', area: '', maps_url: '', tableCount: 8 });
@@ -359,6 +384,7 @@ function renderApp() {
   }
 
   observeVisualEffects();
+  maybeShowNotificationReminder();
 }
 
 function removeLiveDemoControls(root) {
@@ -408,6 +434,63 @@ function openModal(innerHtml) {
 function closeModal() {
   const root = document.getElementById('modal-root');
   if (root) root.innerHTML = '';
+}
+
+function maybeShowNotificationReminder() {
+  const state = getState();
+  if (state.bootLoading || state.routeLoading || state.authTransitioning || state.routeError) return;
+
+  const profile = getCurrentProfile();
+  if (!profile?.id || typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission === 'granted') return;
+
+  const storageKey = `${NOTIFICATION_REMINDER_STORAGE_PREFIX}${profile.id}`;
+  if (shownNotificationReminders.has(storageKey)) return;
+
+  const now = Date.now();
+  let lastPromptAt = 0;
+  try {
+    lastPromptAt = Number(localStorage.getItem(storageKey)) || 0;
+  } catch {
+    lastPromptAt = 0;
+  }
+  if (now - lastPromptAt < NOTIFICATION_REMINDER_INTERVAL_MS) return;
+
+  const modalRoot = document.getElementById('modal-root');
+  if (modalRoot?.innerHTML.trim()) return;
+
+  shownNotificationReminders.add(storageKey);
+  try {
+    localStorage.setItem(storageKey, String(now));
+  } catch {
+    // Keep this reminder to at most once per page session if storage is unavailable.
+  }
+
+  const permissionDenied = Notification.permission === 'denied';
+  openModal(`
+    <section class="stack-md" data-notification-reminder="true">
+      <div class="row-between">
+        <h2 class="font-display" style="font-size:1.2rem;color:var(--ink);">Aktifkan notifikasi FINDINEER?</h2>
+        <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Tutup</button>
+      </div>
+      ${
+        permissionDenied
+          ? `
+            <p class="text-muted" style="font-size:0.88rem;">Izin notifikasi untuk situs ini sebelumnya diblokir. Untuk mengaktifkannya, buka ikon pengaturan/kunci di samping alamat situs, masuk ke <strong>Setelan situs → Notifikasi</strong>, lalu pilih <strong>Izinkan</strong> dan muat ulang halaman.</p>
+            <p class="text-soft" style="font-size:0.8rem;">Demi keamanan, browser tidak mengizinkan FINDINEER membuka setelan izin itu secara langsung.</p>
+            <button type="button" class="btn btn-outline" data-action="close-modal">Nanti saja</button>
+          `
+          : `
+            <p class="text-muted" style="font-size:0.88rem;">Notifikasi membantu memberi tahu perubahan pesanan. Ini opsional; FINDINEER tetap bisa digunakan tanpa mengaktifkannya.</p>
+            <p class="text-soft" style="font-size:0.8rem;">Browser akan menampilkan permintaan izin. Kamu bisa menolaknya atau memilih “Nanti saja”.</p>
+            <div class="row-wrap">
+              <button type="button" class="btn btn-primary" data-action="enable-push">${ICONS.bell} Aktifkan notifikasi</button>
+              <button type="button" class="btn btn-outline" data-action="close-modal">Nanti saja</button>
+            </div>
+          `
+      }
+    </section>
+  `);
 }
 
 function showShareStoreModal(storeId) {
@@ -1122,6 +1205,7 @@ async function handleActionClick(el, event) {
       return;
     }
     if (action === 'enable-push') {
+      if (el.closest('[data-notification-reminder]')) closeModal();
       const result = await registerPushNotifications();
       state.pushEnabled = result.ok;
       addToast(result.message || (result.ok ? 'Notifikasi diaktifkan.' : 'Gagal mengaktifkan notifikasi.'), result.ok ? 'ok' : 'err');
@@ -1315,9 +1399,87 @@ async function handleActionClick(el, event) {
           await prepareProductAvgVolume(profile.store.id, sel.id);
           const rep = getStoreReport(profile.store.id, { period: '30d' });
           syncSimulationForProduct(profile.store.id, sel, rep.totalMonthlyExpenses || 3000000);
+          simulationDraft.scope = 'single';
+          simulationDraft.tab = 'scenario';
+          simulationDraft.priceChangePercent = 10;
+          simulationDraft.selectedProductIds = null;
           renderApp();
         }
       }
+      return;
+    }
+    if (action === 'sim-scope') {
+      simulationDraft.scope = el.dataset.scope === 'store' ? 'store' : 'single';
+      renderApp();
+      return;
+    }
+    if (action === 'sim-tab') {
+      simulationDraft.tab = el.dataset.tab === 'summary' ? 'summary' : 'scenario';
+      renderApp();
+      return;
+    }
+    if (action === 'sim-product-toggle') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) return;
+      const productIds = new Set(
+        simulationDraft.selectedProductIds ||
+          fetchOwnerProducts(profile.store.id).filter((product) => product.aktif).map((product) => product.id)
+      );
+      if (el.checked) productIds.add(el.dataset.productId);
+      else productIds.delete(el.dataset.productId);
+      simulationDraft.selectedProductIds = [...productIds];
+      renderApp();
+      return;
+    }
+    if (action === 'sim-apply-price') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      const changes = getSimulationPriceChanges(fetchOwnerProducts(profile.store.id));
+      if (!changes.length) {
+        addToast('Tidak ada perubahan harga atau HPP untuk diterapkan.', 'info');
+        return;
+      }
+      openModal(`
+        <div class="row-between">
+          <h2 class="font-display" style="font-size:1.2rem;color:var(--ink);">Konfirmasi perubahan harga</h2>
+          <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Batal</button>
+        </div>
+        <p class="text-muted" style="font-size:0.86rem;">Periksa perubahan berikut. Harga menu akan disimpan satu per satu; jika ada kegagalan, perubahan yang sudah berhasil tidak dibatalkan.</p>
+        <div class="data-table-wrap" style="max-height:280px;overflow:auto;">
+          <table class="data-table">
+            <thead><tr><th>Menu</th><th>Harga lama</th><th>Harga baru</th><th>HPP baru</th></tr></thead>
+            <tbody>${changes.map(({ product, price, hpp }) => `
+              <tr><td>${escapeHtml(product.nama)}</td><td>${formatRupiah(product.harga)}</td><td><strong>${formatRupiah(price)}</strong></td><td>${formatRupiah(hpp)}</td></tr>
+            `).join('')}</tbody>
+          </table>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" data-action="sim-confirm-apply">Konfirmasi &amp; Simpan ${changes.length} menu</button>
+      `);
+      return;
+    }
+    if (action === 'sim-confirm-apply') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      closeModal();
+      const changes = getSimulationPriceChanges(fetchOwnerProducts(profile.store.id));
+      if (!changes.length) {
+        addToast('Data menu sudah berubah; tidak ada perubahan harga untuk disimpan.', 'info');
+        return;
+      }
+      await withSubmitLock('sim-price-apply', async () => {
+        let savedCount = 0;
+        try {
+          for (const { product, price, hpp } of changes) {
+            await saveProductWithCost(profile.store.id, { ...product, harga: price, hpp });
+            savedCount += 1;
+          }
+        } catch (err) {
+          if (!savedCount) throw err;
+          addToast(`${savedCount} dari ${changes.length} menu berhasil disimpan. Gagal menyimpan menu berikutnya: ${err.message || 'kesalahan tidak diketahui'}`, 'err');
+          return;
+        }
+        addToast(`${savedCount} perubahan harga berhasil disimpan.`, 'ok');
+      });
       return;
     }
 
@@ -1572,6 +1734,9 @@ async function handleInputChange(target) {
   if (action === 'sim-input') {
     const val = target.value === '' ? '' : Number(target.value);
     simulationDraft[target.dataset.field] = val;
+    if (target.dataset.field === 'ingredientCost' || target.dataset.field === 'productionCost') {
+      simulationDraft.hppEdited = true;
+    }
     renderApp();
     return;
   }
@@ -1751,7 +1916,9 @@ async function handleFileOrSelectChange(target) {
     }
     if (action === 'sim-product') {
       const profile = getCurrentProfile();
-      const prod = state.db.products.find((p) => p.id === target.value);
+      const prod = profile?.store
+        ? fetchOwnerProducts(profile.store.id).find((p) => p.id === target.value)
+        : null;
       if (profile?.store && prod) {
         await prepareProductAvgVolume(profile.store.id, prod.id);
         const rep = getStoreReport(profile.store.id, { period: '30d' });

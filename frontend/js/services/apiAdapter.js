@@ -1554,7 +1554,10 @@ export function getStoreReport(storeId, { period = '7d', source = 'all', customS
   }
 
   const storeExpenses = db.expenses.filter((e) => e.store_id === storeId);
-  const totalMonthlyExpenses = storeExpenses.reduce((s, e) => s + Number(e.nominal || 0), 0);
+  const currentMonth = todayDateStr().slice(0, 7);
+  const totalMonthlyExpenses = storeExpenses
+    .filter((e) => String(e.tanggal || '').slice(0, 7) === currentMonth)
+    .reduce((s, e) => s + Number(e.nominal || 0), 0);
   const daysInView = Math.max(1, Math.ceil((end - start) / (1000 * 3600 * 24)));
   const biayaOps = Math.round((totalMonthlyExpenses / 30) * Math.min(30, daysInView));
   const labaKotor = omzet - hpp;
@@ -1627,7 +1630,7 @@ export function getProduct30DayAvgVolume(storeId, productId) {
     }
   }
   if (qtyTotal > 0) {
-    return { value: Math.max(1, Math.round(qtyTotal / 7)), source: 'demo-orders' };
+    return { value: qtyTotal / 30, source: 'demo-orders' };
   }
   return { value: 15, source: 'default-estimate' };
 }
