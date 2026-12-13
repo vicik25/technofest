@@ -41,6 +41,7 @@ const live = {
   expensesByStore: new Map(),
   reportsByKey: new Map(),
   productAvgVolByKey: new Map(),
+  simulationTrackingByStore: new Map(),
   adminStores: [],
   adminProfiles: [],
   adminReviews: [],
@@ -646,6 +647,7 @@ function emptyReport() {
     estLabaBersih: 0,
     transaksi: 0,
     dailySeries: [],
+    dailySeriesAll: [],
     hourlyBuckets: Array.from({ length: 13 }, (_, idx) => ({ hour: idx + 9, count: 0 })),
     topProducts: [],
     expenses: [],
@@ -702,6 +704,7 @@ function mapReport(raw, expenses) {
     estLabaBersih: Number(summary.estimasi_laba_bersih) || 0,
     transaksi: Number(summary.jumlah_transaksi) || 0,
     dailySeries,
+    dailySeriesAll: dailySeries,
     hourlyBuckets,
     topProducts,
     expenses: expenses || [],
@@ -1179,6 +1182,51 @@ export function getLiveReport(storeId, options = {}) {
   return live.reportsByKey.get(reportCacheKey(storeId, options)) || emptyReport();
 }
 
+function emptySimulationTracking() {
+  return {
+    settings: { alerts_enabled: false, deviation_threshold_pct: 20 },
+    scenarios: [],
+    priceHistory: [],
+    alerts: [],
+  };
+}
+
+export function getLiveSimulationTracking(storeId) {
+  return live.simulationTrackingByStore.get(storeId) || emptySimulationTracking();
+}
+
+export async function liveLoadSimulationTracking(storeId) {
+  const [settingsRes, scenariosRes, pricesRes, alertsRes] = await Promise.all([
+    live.supabase.from('simulation_alert_settings').select('*').eq('store_id', storeId).maybeSingle(),
+    live.supabase.from('simulation_scenarios').select('*').eq('store_id', storeId).order('created_at', { ascending: false }).limit(20),
+    live.supabase.from('simulation_price_history')
+      .select('*, products(nama), simulation_scenarios(nama)')
+      .eq('store_id', storeId).order('created_at', { ascending: false }).limit(100),
+    live.supabase.from('simulation_alert_events')
+      .select('*, simulation_scenarios(nama)')
+      .eq('store_id', storeId).order('created_at', { ascending: false }).limit(30),
+  ]);
+  for (const result of [settingsRes, scenariosRes, pricesRes, alertsRes]) {
+    if (result.error) throw result.error;
+  }
+
+  const tracking = {
+    settings: settingsRes.data || emptySimulationTracking().settings,
+    scenarios: scenariosRes.data || [],
+    priceHistory: (pricesRes.data || []).map((row) => ({
+      ...row,
+      product_name: row.product_name || row.products?.nama || 'Menu dihapus',
+      scenario_name: row.simulation_scenarios?.nama || null,
+    })),
+    alerts: (alertsRes.data || []).map((row) => ({
+      ...row,
+      scenario_name: row.simulation_scenarios?.nama || null,
+    })),
+  };
+  live.simulationTrackingByStore.set(storeId, tracking);
+  return tracking;
+}
+
 export async function liveFetchProductAvgVolume(storeId, productId) {
   if (!live.enabled || !live.api?.getProductAvgVolume) return null;
   const key = `${storeId}:${productId}`;
@@ -1236,6 +1284,46 @@ export async function liveEnsureReport(storeId, options = {}) {
   const report = await loadReport(storeId, options, true);
   hydrateLocalDb();
   return report;
+}
+
+export async function liveSaveSimulationScenario(storeId, { name, scope, baseline }) {
+  const { data, error } = await live.supabase.rpc('save_simulation_scenario', {
+    p_store_id: storeId,
+    p_nama: name,
+    p_cakupan: scope,
+    p_baseline: baseline,
+  });
+  if (error) throw error;
+  await liveLoadSimulationTracking(storeId);
+  return data;
+}
+
+export async function liveSetSimulationAlertSettings(storeId, { enabled, thresholdPct }) {
+  const { data, error } = await live.supabase.rpc('set_simulation_alert_settings', {
+    p_store_id: storeId,
+    p_enabled: Boolean(enabled),
+    p_threshold_pct: Number(thresholdPct),
+  });
+  if (error) throw error;
+  await liveLoadSimulationTracking(storeId);
+  return data;
+}
+
+export async function liveApplySimulationPriceChanges(storeId, changes, scenarioId = null) {
+  const { data, error } = await live.supabase.rpc('apply_simulation_price_changes', {
+    p_store_id: storeId,
+    p_changes: changes.map((change) => ({
+      product_id: change.productId,
+      new_price: change.newPrice,
+      new_hpp: change.newHpp,
+    })),
+    p_scenario_id: scenarioId,
+  });
+  if (error) throw error;
+  await Promise.all([loadOwnerProducts(storeId), liveLoadSimulationTracking(storeId)]);
+  hydrateLocalDb();
+  notifyState();
+  return data;
 }
 
 export async function liveSetStorePin(storeId, pin) {

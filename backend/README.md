@@ -21,7 +21,9 @@ backend/
 │   ├── 15_owner_upgrade.sql     naikkan akun menjadi pemilik sebelum setup toko
 │   ├── 16_admin_ops_payment_timeout_push.sql admin, tenggat bayar, antrean FCM
 │   └── 17_atomic_product_costs.sql simpan produk dan HPP dalam satu transaksi
+│   └── 18_optional_simulation_alerts.sql skenario acuan, peringatan opsional, histori harga
 ├── supabase/functions/send-fcm/ Edge Function pengirim push FCM
+├── supabase/functions/evaluate-business-alerts/ evaluator harian penyimpangan simulasi
 ├── api.js                       pintu masuk tunggal untuk frontend
 ├── api/                         modul klien per area tanggung jawab
 │   ├── helpers.js               utilitas murni (nomor WA, jam buka)
@@ -43,8 +45,7 @@ backend/
 
 1. Buat proyek Supabase. Di **Authentication → Providers → Email**, matikan
    **Confirm email** (login memakai email semu `62xxx@lapakkita.app` tanpa OTP).
-2. Buka SQL Editor, jalankan `01` sampai `15`, lalu
-   `16_admin_ops_payment_timeout_push.sql` dan `17_atomic_product_costs.sql`.
+2. Buka SQL Editor, jalankan migrasi `01` sampai `18` secara berurutan.
    `16_disable_foodcourt_tables.sql` adalah perubahan opsional terpisah yang
    menonaktifkan meja foodcourt; jalankan hanya jika memang diinginkan.
 3. Salin `config.example.js` menjadi `config.js`, lalu isi `url` dan `anonKey`.
@@ -56,14 +57,17 @@ Untuk production, jangan memasukkan akun dan transaksi contoh dari
 publikasi Realtime, jadi terapkan bagian publikasinya tanpa bagian seed.
 Skrip 17 wajib dijalankan sebelum memakai frontend yang menggunakan RPC
 `save_product_with_cost`.
+Skrip 18 wajib dijalankan sebelum memakai skenario acuan, peringatan, histori
+perubahan harga, atau ekspor laporan yang menyertakan riwayat tersebut. Skrip
+17 tidak perlu dan tidak boleh diubah untuk fitur ini.
 
 ## Menjalankan frontend mode live
 
 `frontend/index.html` menyalakan `window.FINDINEER_USE_SUPABASE` dan
-`window.FINDINEER_ALLOW_DEMO_FALLBACK = false`. Frontend akan memuat
+`window.FINDINEER_ALLOW_DEMO_FALLBACK = true`. Frontend akan memuat
 `backend/api.js`; bila koneksi Supabase gagal, aplikasi menampilkan layar error
-dan tidak diam-diam menulis ke database demo `localStorage`. Untuk preview lokal
-yang memang ingin memakai data demo, ubah flag fallback tersebut menjadi `true`.
+atau menggunakan fallback demo `localStorage` sesuai flag tersebut. Matikan
+fallback sebelum memakai aplikasi untuk transaksi production.
 
 Jalankan server statis dari **root repo** (bukan dari folder `frontend/`) agar
 `/backend/config.js` ikut tersaji:
@@ -106,6 +110,33 @@ oleh migrasi 16 bila `pg_cron` aktif) atau panggil dari frontend/cron.
    `supabase/functions/send-fcm/README.md`.
 4. Tanpa konfigurasi Firebase, tombol notifikasi tetap memakai Notification API
    browser dan riwayat Realtime.
+
+## Peringatan penyimpangan simulasi (opsional)
+
+Migrasi `18_optional_simulation_alerts.sql` menambahkan skenario acuan per toko,
+pengaturan opt-in dengan ambang 5–90%, riwayat perubahan harga/HPP yang
+diterapkan dari simulasi, dan notifikasi yang masuk ke inbox pemilik. Peringatan
+dibuat jika rata-rata laba kotor harian selama 7 hari penuh berada di bawah
+target acuan melewati ambang. Acuan baru perlu berumur setidaknya 7 hari sebelum
+evaluasi pertama; trigger pesanan selesai/lunas mengevaluasi lebih cepat saat
+ada transaksi, sementara jadwal harian tetap diperlukan untuk mendeteksi hari
+tanpa transaksi. Fitur ini tidak mengubah harga secara otomatis.
+
+Setelah migrasi:
+
+1. Deploy `evaluate-business-alerts` dan jadwalkan pemanggilan `POST` harian
+   dengan header `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`.
+2. Jika push perangkat diinginkan, deploy/jadwalkan `send-fcm` (misalnya tiap
+   menit), isi secrets FCM seperti pada petunjuknya, dan pastikan pemilik
+   mengizinkan notifikasi browser serta mendaftarkan token perangkat.
+3. Jika jadwal/FCM belum disiapkan, peringatan tetap tersimpan sebagai
+   notifikasi in-app, tetapi evaluasi tanpa transaksi/push perangkat tidak
+   berjalan otomatis.
+
+Ambang peringatan default 20% dan selalu dapat diubah pemilik. CSV laporan
+diunduh dari halaman Laporan; berisi KPI/seri harian/produk/biaya serta riwayat
+harga dan peringatan yang tersedia, dengan UTF-8 BOM dan delimiter titik koma
+agar lebih mudah dibuka di Excel ber-locale Indonesia.
 
 ## Perbaikan keamanan (migrasi 14)
 

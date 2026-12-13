@@ -5,6 +5,7 @@
 
 import {
   fetchOwnerProducts,
+  getSimulationTracking,
   getProduct30DayAvgVolume,
   getStoreReport,
 } from '../services/apiAdapter.js';
@@ -12,7 +13,7 @@ import { SECTION_ART } from '../foodArt.js';
 import { renderDailyBepProgress, renderScenarioComparisonChart } from '../components/charts.js';
 import { renderEmptyState } from '../components/feedback.js';
 import { renderMerchantShell } from '../components/shell.js';
-import { escapeHtml, formatRupiah } from '../utils.js';
+import { escapeHtml, formatDateTimeId, formatRupiah } from '../utils.js';
 import { requireOwnerStore } from './merchantGuard.js';
 import { renderOwnerSetupPage } from './merchantSetupPage.js';
 
@@ -31,6 +32,10 @@ export const simulationDraft = {
   priceChangePercent: 10,
   selectedProductIds: null,
   hppEdited: false,
+  alertSettingsStoreId: null,
+  alertEnabledDraft: false,
+  alertThresholdDraft: 20,
+  scenarioNameDraft: '',
 };
 
 const OBSERVED_VOLUME_SOURCES = new Set(['rpc', 'orders-cache', 'demo-orders']);
@@ -158,6 +163,72 @@ export function syncSimulationForProduct(storeId, product, monthlyExpenses = 300
   simulationDraft.variableCostPerUnit = 0;
   simulationDraft.volumePerDay = avgVol > 0 ? Math.max(0.01, Number(avgVol.toFixed(2))) : 15;
   simulationDraft.fixedCostMonthly = monthlyExpenses > 0 ? monthlyExpenses : 3000000;
+}
+
+export function buildSimulationBaseline(storeId, products) {
+  const activeProducts = products.filter((product) => product.aktif);
+  const fixedCostMonthly = Math.max(0, Number(simulationDraft.fixedCostMonthly) || 0);
+
+  if (simulationDraft.scope === 'single') {
+    const product = activeProducts.find((item) => item.id === simulationDraft.productId);
+    if (!product) throw new Error('Pilih menu aktif untuk disimpan sebagai skenario acuan.');
+    if ((product.hpp === null || product.hpp === undefined || product.hpp === '') && !simulationDraft.hppEdited) {
+      throw new Error('Isi HPP menu terlebih dahulu sebelum menyimpan skenario acuan.');
+    }
+    const price = roundSimulationPrice(simulationDraft.newPrice);
+    const hpp = Number(simulationDraft.ingredientCost || 0) + Number(simulationDraft.productionCost || 0);
+    const volume = Number(simulationDraft.volumePerDay);
+    if (!price || !Number.isFinite(hpp) || hpp < 0 || !Number.isFinite(volume) || volume <= 0) {
+      throw new Error('Lengkapi harga, HPP, dan target penjualan yang valid.');
+    }
+    const dailyGross = (price - hpp) * volume;
+    return {
+      name: `Acuan satu menu: ${product.nama}`,
+      scope: 'single',
+      baseline: {
+        expected_daily_gross_profit: dailyGross,
+        expected_daily_revenue: price * volume,
+        expected_daily_volume: volume,
+        fixed_cost_monthly: fixedCostMonthly,
+        products: [{ product_id: product.id, name: product.nama, price, hpp, volume_per_day: volume }],
+      },
+    };
+  }
+
+  const selectedIds = new Set(simulationDraft.selectedProductIds || activeProducts.map((product) => product.id));
+  const percent = Number(simulationDraft.priceChangePercent);
+  if (!Number.isFinite(percent) || percent < -90 || percent > 200) {
+    throw new Error('Perubahan harga harus antara -90% dan 200%.');
+  }
+  const rows = activeProducts
+    .filter((product) => selectedIds.has(product.id))
+    .map((product) => {
+      const hpp = Number(product.hpp);
+      const volume = getObservedVolume(product.id, storeId).observedValue;
+      const price = roundSimulationPrice(Number(product.harga) * (1 + percent / 100));
+      return { product, hpp, volume, price };
+    })
+    .filter((row) => row.price > 0 && Number.isFinite(row.hpp) && row.hpp >= 0 && row.volume > 0);
+  const dailyGross = rows.reduce((sum, row) => sum + (row.price - row.hpp) * row.volume, 0);
+  const dailyRevenue = rows.reduce((sum, row) => sum + row.price * row.volume, 0);
+  const dailyVolume = rows.reduce((sum, row) => sum + row.volume, 0);
+  return {
+    name: `Acuan seluruh toko (${percent}% harga terpilih)`,
+    scope: 'store',
+    baseline: {
+      expected_daily_gross_profit: dailyGross,
+      expected_daily_revenue: dailyRevenue,
+      expected_daily_volume: dailyVolume,
+      fixed_cost_monthly: fixedCostMonthly,
+      products: rows.map(({ product, price, hpp, volume }) => ({
+        product_id: product.id,
+        name: product.nama,
+        price,
+        hpp,
+        volume_per_day: volume,
+      })),
+    },
+  };
 }
 
 function getObservedVolume(productId, storeId) {
@@ -314,6 +385,14 @@ export function renderOwnerSimulation() {
   const selectedForApply = storeScenarioRows.filter(
     (row) => selectedIds.has(row.product.id) && row.hpp !== null && row.proposedPrice !== row.price
   ).length;
+  const tracking = getSimulationTracking(store.id);
+  if (simulationDraft.alertSettingsStoreId !== store.id) {
+    simulationDraft.alertSettingsStoreId = store.id;
+    simulationDraft.alertEnabledDraft = Boolean(tracking.settings.alerts_enabled);
+    simulationDraft.alertThresholdDraft = Number(tracking.settings.deviation_threshold_pct) || 20;
+    simulationDraft.scenarioNameDraft = '';
+  }
+  const activeScenario = tracking.scenarios.find((scenario) => scenario.aktif);
 
   const avgVolSourceLabel =
     OBSERVED_VOLUME_SOURCES.has(avgVolInfo.source) && Number(avgVol) > 0
@@ -632,6 +711,53 @@ export function renderOwnerSimulation() {
     </section>
   `;
 
+  const trackingMarkup = `
+    <section class="paper-panel stack-sm">
+      <div class="row-between">
+        <div>
+          <h2 style="font-size:1.04rem;">Skenario acuan &amp; peringatan opsional</h2>
+          <p class="text-muted" style="font-size:0.82rem;">Simpan proyeksi simulasi ini sebagai pembanding hasil nyata. Tidak mengubah harga/menu sampai diterapkan secara terpisah.</p>
+        </div>
+        <span class="badge ${activeScenario ? 'badge-ok' : 'badge-muted'}">${activeScenario ? 'Acuan tersimpan' : 'Belum ada acuan'}</span>
+      </div>
+      ${activeScenario ? `
+        <div class="paper-well stack-sm">
+          <div class="row-between"><strong>${escapeHtml(activeScenario.nama)}</strong><span class="text-soft">${escapeHtml(formatDateTimeId(activeScenario.created_at))}</span></div>
+          <span class="text-muted" style="font-size:0.82rem;">Target laba kotor: ${formatRupiah(activeScenario.baseline?.expected_daily_gross_profit || 0)}/hari</span>
+        </div>
+      ` : '<p class="text-muted" style="font-size:0.84rem;">Belum ada skenario acuan aktif. Simpan skenario setelah memastikan asumsi dan HPP benar.</p>'}
+      ${tracking.scenarios.length > 1 ? `
+        <details>
+          <summary class="text-muted" style="cursor:pointer;font-size:0.82rem;">Lihat versi skenario sebelumnya (${tracking.scenarios.length - 1})</summary>
+          <div class="stack-sm" style="margin-top:8px;">
+            ${tracking.scenarios.filter((scenario) => !scenario.aktif).slice(0, 5).map((scenario) => `
+              <div class="row-between text-muted" style="font-size:0.8rem;">
+                <span>${escapeHtml(scenario.nama)}</span>
+                <span>${escapeHtml(formatDateTimeId(scenario.created_at))} · target ${formatRupiah(scenario.baseline?.expected_daily_gross_profit || 0)}/hari</span>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+      ` : ''}
+      <div class="row-wrap">
+        <input type="text" maxlength="100" class="input" style="flex:1;min-width:220px;" placeholder="Nama skenario (opsional)" value="${escapeHtml(simulationDraft.scenarioNameDraft)}" data-action="sim-scenario-name" />
+        <button type="button" class="btn btn-primary" data-action="sim-save-baseline">Simpan skenario saat ini sebagai acuan</button>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--sand-line);width:100%;" />
+      <label class="row-wrap" style="font-size:0.88rem;font-weight:700;">
+        <input type="checkbox" data-action="sim-alert-enabled" ${simulationDraft.alertEnabledDraft ? 'checked' : ''} />
+        Aktifkan peringatan jika hasil nyata menyimpang
+      </label>
+      <div class="row-wrap">
+        <label class="field-label" for="sim-alert-threshold">Ambang penyimpangan</label>
+        <input id="sim-alert-threshold" type="number" min="5" max="90" step="1" class="input" style="width:110px;" value="${escapeHtml(simulationDraft.alertThresholdDraft)}" data-action="sim-alert-threshold" />
+        <span class="text-muted" style="font-size:0.82rem;">% di bawah target laba kotor harian</span>
+        <button type="button" class="btn btn-sm btn-outline" data-action="sim-save-alert-settings" ${simulationDraft.alertEnabledDraft && !activeScenario ? 'disabled' : ''}>Simpan pengaturan peringatan</button>
+      </div>
+      <p class="text-soft" style="font-size:0.78rem;">Peringatan mulai dievaluasi setelah tersedia 7 hari penuh sejak acuan disimpan. Notifikasi masuk ke aplikasi; push ke perangkat memerlukan izin notifikasi dan token FCM aktif. Pilihan ini opsional.</p>
+    </section>
+  `;
+
   const body = `
     <div class="merchant-page-opener reveal-card">
       <div class="row-wrap" style="gap:14px;">
@@ -666,6 +792,7 @@ export function renderOwnerSimulation() {
     </section>
 
     ${simulationDraft.tab === 'summary' ? summaryMarkup : simulationDraft.scope === 'store' ? storeScenarioMarkup : singleScenarioMarkup}
+    ${trackingMarkup}
   `;
 
   return renderMerchantShell('/owner/simulation', 'Simulasi bisnis', body);

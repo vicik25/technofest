@@ -19,6 +19,7 @@ import {
   adminSaveVenue,
   adminToggleReviewVisibility,
   adminVerifyStore,
+  applySimulationPriceChanges,
   clearCart,
   confirmPayment,
   createExpense,
@@ -31,20 +32,24 @@ import {
   fetchStoreDetail,
   fetchStoreOrders,
   getCurrentProfile,
+  getSimulationTracking,
   getStoreReport,
   lockPosModeWithOwnerPassword,
   markAllNotificationsRead,
   markNotificationRead,
   prepareProductAvgVolume,
+  prepareSimulationTracking,
   prepareStoreReport,
   registerOrUpdateOwnerStore,
   registerSessionResetHook,
   rejectPaymentProof,
   replaceCartWithStoreItem,
   saveProductWithCost,
+  saveSimulationScenario,
   saveStorePaymentSettings,
   sendQuickMessage,
   setStorePin,
+  setSimulationAlertSettings,
   signInWithWa,
   signOut,
   signUpAccount,
@@ -66,6 +71,7 @@ import {
   formatRupiah,
   playNotificationChime,
   processImageUpload,
+  todayDateStr,
 } from './utils.js';
 import { renderStoreBannerVisual } from './components/cards.js';
 import { renderBootSkeleton, renderErrorState, renderPageSkeleton } from './components/feedback.js';
@@ -82,9 +88,10 @@ import { renderOwnerSetupPage, setupDraft } from './pages/merchantSetupPage.js';
 import { renderOwnerDashboard } from './pages/merchantDashboardPage.js';
 import { productFormDraft, renderOwnerProducts } from './pages/merchantProductsPage.js';
 import { renderOwnerOrders } from './pages/merchantOrdersPage.js';
-import { renderOwnerReports, reportFilterDraft } from './pages/merchantReportsPage.js';
+import { buildReportCsv, renderOwnerReports, reportFilterDraft } from './pages/merchantReportsPage.js';
 import { renderOwnerSettings, settingsDraft } from './pages/merchantSettingsPage.js';
 import {
+  buildSimulationBaseline,
   getSimulationPriceChanges,
   renderOwnerSimulation,
   simulationDraft,
@@ -138,7 +145,10 @@ async function prepareDataForPath(path) {
     }
   } else if (path === '/owner/reports') {
     if (profile?.store) {
-      await prepareStoreReport(profile.store.id, reportFilterDraft);
+      await Promise.all([
+        prepareStoreReport(profile.store.id, reportFilterDraft),
+        prepareSimulationTracking(profile.store.id),
+      ]);
     }
   } else if (path === '/owner/simulation') {
     if (profile?.store) {
@@ -146,6 +156,7 @@ async function prepareDataForPath(path) {
       await Promise.all([
         prepareStoreReport(profile.store.id, { period: '30d' }),
         prepareStoreReport(profile.store.id, { period: 'today' }),
+        prepareSimulationTracking(profile.store.id),
         ...products.map((product) => prepareProductAvgVolume(profile.store.id, product.id)),
       ]);
     }
@@ -1212,6 +1223,24 @@ async function handleActionClick(el, event) {
       renderApp();
       return;
     }
+    if (action === 'export-owner-report') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      const report = getStoreReport(profile.store.id, reportFilterDraft);
+      const tracking = getSimulationTracking(profile.store.id);
+      const csv = buildReportCsv(report, reportFilterDraft, tracking);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `findineer-laporan-${reportFilterDraft.period}-${todayDateStr()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      addToast('Laporan CSV berhasil diunduh dan dapat dibuka di Excel.', 'ok');
+      return;
+    }
     if (action === 'show-pickup-qr') {
       showPickupQrModal(el.dataset.orderId);
       return;
@@ -1444,7 +1473,7 @@ async function handleActionClick(el, event) {
           <h2 class="font-display" style="font-size:1.2rem;color:var(--ink);">Konfirmasi perubahan harga</h2>
           <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Batal</button>
         </div>
-        <p class="text-muted" style="font-size:0.86rem;">Periksa perubahan berikut. Harga menu akan disimpan satu per satu; jika ada kegagalan, perubahan yang sudah berhasil tidak dibatalkan.</p>
+        <p class="text-muted" style="font-size:0.86rem;">Periksa perubahan berikut. Harga dan HPP pada semua menu akan disimpan sebagai satu transaksi; jika ada kegagalan, seluruh perubahan dibatalkan.</p>
         <div class="data-table-wrap" style="max-height:280px;overflow:auto;">
           <table class="data-table">
             <thead><tr><th>Menu</th><th>Harga lama</th><th>Harga baru</th><th>HPP baru</th></tr></thead>
@@ -1467,19 +1496,53 @@ async function handleActionClick(el, event) {
         return;
       }
       await withSubmitLock('sim-price-apply', async () => {
-        let savedCount = 0;
-        try {
-          for (const { product, price, hpp } of changes) {
-            await saveProductWithCost(profile.store.id, { ...product, harga: price, hpp });
-            savedCount += 1;
-          }
-        } catch (err) {
-          if (!savedCount) throw err;
-          addToast(`${savedCount} dari ${changes.length} menu berhasil disimpan. Gagal menyimpan menu berikutnya: ${err.message || 'kesalahan tidak diketahui'}`, 'err');
-          return;
-        }
-        addToast(`${savedCount} perubahan harga berhasil disimpan.`, 'ok');
+        const activeScenario = getSimulationTracking(profile.store.id).scenarios.find((scenario) => scenario.aktif);
+        await applySimulationPriceChanges(
+          profile.store.id,
+          changes.map(({ product, price, hpp }) => ({
+            productId: product.id,
+            newPrice: price,
+            newHpp: hpp,
+          })),
+          activeScenario?.id || null
+        );
+        closeModal();
+        addToast(`${changes.length} perubahan harga berhasil disimpan dan dicatat.`, 'ok');
+        renderApp();
       });
+      return;
+    }
+    if (action === 'sim-save-baseline') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      const result = buildSimulationBaseline(profile.store.id, fetchOwnerProducts(profile.store.id));
+      const name = simulationDraft.scenarioNameDraft.trim() || result.name;
+      await saveSimulationScenario(profile.store.id, {
+        name,
+        scope: result.scope,
+        baseline: result.baseline,
+      });
+      simulationDraft.scenarioNameDraft = '';
+      await prepareSimulationTracking(profile.store.id);
+      addToast('Skenario acuan berhasil disimpan.', 'ok');
+      renderApp();
+      return;
+    }
+    if (action === 'sim-save-alert-settings') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      await setSimulationAlertSettings(profile.store.id, {
+        enabled: simulationDraft.alertEnabledDraft,
+        thresholdPct: simulationDraft.alertThresholdDraft,
+      });
+      await prepareSimulationTracking(profile.store.id);
+      addToast(
+        simulationDraft.alertEnabledDraft
+          ? 'Peringatan penyimpangan berhasil diaktifkan.'
+          : 'Peringatan penyimpangan berhasil dinonaktifkan.',
+        'ok'
+      );
+      renderApp();
       return;
     }
 
@@ -1729,6 +1792,22 @@ async function handleInputChange(target) {
   if (action === 'admin-store-search') {
     adminFilterDraft.storeSearch = target.value;
     renderApp();
+    return;
+  }
+  if (action === 'sim-scenario-name') {
+    simulationDraft.scenarioNameDraft = target.value;
+    return;
+  }
+  if (action === 'sim-alert-enabled') {
+    simulationDraft.alertEnabledDraft = Boolean(target.checked);
+    const saveButton = document.querySelector('[data-action="sim-save-alert-settings"]');
+    const storeId = getCurrentProfile()?.store?.id;
+    const hasBaseline = Boolean(storeId && getSimulationTracking(storeId).scenarios.some((scenario) => scenario.aktif));
+    if (saveButton) saveButton.disabled = simulationDraft.alertEnabledDraft && !hasBaseline;
+    return;
+  }
+  if (action === 'sim-alert-threshold') {
+    simulationDraft.alertThresholdDraft = target.value;
     return;
   }
   if (action === 'sim-input') {
