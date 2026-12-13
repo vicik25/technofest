@@ -15,6 +15,12 @@ function withTimeout(promise, ms = 8500, label = 'Permintaan jaringan kehabisan 
   ]);
 }
 
+const DEMO_ACCOUNTS = {
+  customer: { noWa: '6281300000001', password: 'password123' },
+  owner: { noWa: '6281200000001', password: 'password123' },
+  admin: { noWa: '6281100000001', password: 'password123' },
+};
+
 const live = {
   enabled: false,
   ready: false,
@@ -336,6 +342,12 @@ export async function liveSignOut() {
   } catch {
     // Lokal sesi sudah dibersihkan
   }
+}
+
+export async function liveDemoLogin(role) {
+  const account = DEMO_ACCOUNTS[role];
+  if (!account) throw new Error('Akun demo tidak ditemukan.');
+  return liveSignIn(account);
 }
 
 export async function liveUpdateProfileName(nama) {

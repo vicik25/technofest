@@ -39,10 +39,10 @@
   <div id="toast-root" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
   <script>
-    // Live mode must fail closed instead of silently writing to local demo data.
     window.FINDINEER_USE_SUPABASE = true;
-    // Set true only for local previews that intentionally allow demo data.
-    window.FINDINEER_ALLOW_DEMO_FALLBACK = false;
+    // Development helpers; disable both before deploying a production build.
+    window.FINDINEER_ALLOW_DEMO_FALLBACK = true;
+    window.FINDINEER_ENABLE_DEMO_TOOLS = true;
   </script>
   <script type="module" src="./js/app.js"></script>
 </body>

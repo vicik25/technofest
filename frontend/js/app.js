@@ -362,7 +362,7 @@ function renderApp() {
 }
 
 function removeLiveDemoControls(root) {
-  if (!isLive() || !root) return;
+  if (!isLive() || !root || demoToolsEnabled()) return;
 
   root.querySelectorAll('[data-demo-only]').forEach((section) => section.remove());
   root
@@ -372,6 +372,10 @@ function removeLiveDemoControls(root) {
       control.remove();
       if (row && !row.querySelector('button, a, input, select, textarea')) row.remove();
     });
+}
+
+function demoToolsEnabled() {
+  return typeof window !== 'undefined' && window.FINDINEER_ENABLE_DEMO_TOOLS === true;
 }
 
 async function withSubmitLock(key, fn) {
@@ -825,7 +829,7 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'open-demo-switcher') {
-      if (isLive()) throw new Error('Akun demo dinonaktifkan saat Supabase live digunakan.');
+      if (isLive() && !demoToolsEnabled()) throw new Error('Akun demo dinonaktifkan saat Supabase live digunakan.');
       event.preventDefault();
       openModal(`
         <div class="row-between">
@@ -843,7 +847,7 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'reset-demo-data') {
-      if (isLive()) throw new Error('Reset data demo tidak tersedia saat Supabase live digunakan.');
+      if (isLive() && !demoToolsEnabled()) throw new Error('Reset data demo tidak tersedia saat Supabase live digunakan.');
       event.preventDefault();
       resetDemoDatabase();
       addToast('Data simulasi dikembalikan ke kondisi awal.', 'ok');
@@ -852,7 +856,7 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'demo-login') {
-      if (isLive()) throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
+      if (isLive() && !demoToolsEnabled()) throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
       const seq = ++demoLoginSeq;
       const role = el.dataset.role;
       const redir = el.dataset.redirect;
@@ -1345,7 +1349,7 @@ async function handleActionClick(el, event) {
           <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Batal</button>
         </div>
         <form id="pos-exit-form" class="stack-md">
-          <p class="text-muted" style="font-size:0.86rem;">Masukkan <strong>kata sandi pemilik</strong> untuk keluar dari Mode Kasir.</p>
+          <p class="text-muted" style="font-size:0.86rem;">Masukkan <strong>kata sandi pemilik</strong> untuk keluar dari Mode Kasir (kata sandi demo: <code>password123</code>).</p>
           <input name="password" type="password" class="input" placeholder="Kata sandi pemilik" required autofocus />
           <button type="submit" class="btn btn-primary btn-block">Verifikasi &amp; Buka Dashboard</button>
         </form>

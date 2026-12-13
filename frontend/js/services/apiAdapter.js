@@ -34,6 +34,7 @@ import {
   liveCreateExpense,
   liveCreateOrder,
   liveCreatePosOrder,
+  liveDemoLogin,
   liveEnsureReport,
   liveFetchProductAvgVolume,
   liveLockPosWithOwnerPassword,
@@ -163,7 +164,13 @@ export async function signInWithWa({ noWa, password }) {
 export async function demoQuickLogin(role) {
   const seq = ++authActionSeq;
   runSessionResetHooks();
-  if (isLive()) throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
+  if (isLive()) {
+    if (typeof window === 'undefined' || window.FINDINEER_ENABLE_DEMO_TOOLS !== true) {
+      throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
+    }
+    const profile = await liveDemoLogin(role);
+    return seq === authActionSeq ? profile : getCurrentProfile();
+  }
   const state = getState();
   const target = state.db.profiles.find((p) => p.role === role);
   if (!target) throw new Error('Akun demo tidak ditemukan.');
