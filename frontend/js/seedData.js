@@ -33,15 +33,15 @@ function isoDaysAgo(days, hour = 13) {
 export function createInitialDatabase() {
   const demoQrisImg = renderQrDataUrl('ID.CO.QRIS.FINDINEER.WARUNG-AYAM-GEPREK-PESISIR.001', {
     size: 200,
-    fg: '#112452',
+    fg: '#292521',
     bg: '#FFFFFF',
     label: 'QRIS Toko',
   });
 
   const demoProofSvg = renderQrDataUrl('BUKTI-TRANSFER-QRIS-LK-0412-RP45000-LUNAS', {
     size: 220,
-    fg: '#1D6134',
-    bg: '#FAF6EC',
+    fg: '#1C5D36',
+    bg: '#FFF3DF',
     label: 'Simulasi Bukti Bayar',
   });
 
@@ -136,13 +136,13 @@ export function createInitialDatabase() {
       alamat: 'Jl. Pesisir No. 12, Kec. Cipatujah',
       area: 'Cipatujah',
       maps_url: 'https://maps.app.goo.gl/geprekpesisir',
-      logo_url: '',
-      foto_url: '',
+      logo_url: './assets/images/ayam-geprek-logo.jpg',
+      foto_url: './assets/images/ayam-geprek-banner.jpg',
       jam_buka: makeHours('09:00', '23:59'),
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: true },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: true },
@@ -162,13 +162,13 @@ export function createInitialDatabase() {
       alamat: 'Stand B2, Foodcourt Pesisir Plaza, Cipatujah',
       area: 'Singaparna',
       maps_url: 'https://maps.app.goo.gl/kopisenja',
-      logo_url: '',
-      foto_url: '',
+      logo_url: './assets/images/kopi-senja-logo.jpg',
+      foto_url: './assets/images/kopi-senja-banner.jpg',
       jam_buka: makeHours('08:00', '23:59'),
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: false },
@@ -220,7 +220,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: false },
@@ -246,7 +246,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: false, transfer: false },
@@ -272,7 +272,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: true },
@@ -324,7 +324,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: true },
@@ -350,7 +350,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: false },
@@ -456,7 +456,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'pending',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: false, transfer: false },
@@ -500,28 +500,8 @@ export function createInitialDatabase() {
     },
   };
 
-  // Shared venue tables & standalone store tables
+  // Standalone store tables only (foodcourt shared tables disabled per 16_disable_foodcourt_tables.sql)
   const storeTables = [];
-  for (let i = 1; i <= 8; i++) {
-    storeTables.push({
-      id: `40000000-0000-4000-8000-00000000010${i}`,
-      venue_id: '10000000-0000-4000-8000-000000000001',
-      store_id: null,
-      nomor: i,
-      kapasitas: i <= 4 ? 4 : 6,
-      aktif: true,
-    });
-  }
-  for (let i = 1; i <= 6; i++) {
-    storeTables.push({
-      id: `40000000-0000-4000-8000-00000000020${i}`,
-      venue_id: '10000000-0000-4000-8000-000000000002',
-      store_id: null,
-      nomor: i,
-      kapasitas: 4,
-      aktif: true,
-    });
-  }
   for (let i = 1; i <= 6; i++) {
     storeTables.push({
       id: `40000000-0000-4000-8000-00000000030${i}`,
@@ -578,23 +558,15 @@ export function createInitialDatabase() {
     { id: '30000000-0000-4000-8000-000000000101', store_id: '20000000-0000-4000-8000-000000000011', nama: 'Nasi uduk ayam goreng', kategori: 'Paket', harga: 18000, hpp: 10000, stok: 40, ambang_stok: 8, foto_url: '', aktif: true },
   ];
 
-  // Table bookings (Meja 2 & Meja 6 currently occupied in Foodcourt Pesisir Plaza)
+  // Table bookings for standalone table-enabled store
   const nowMs = Date.now();
   const tableBookings = [
     {
       id: '45000000-0000-4000-8000-000000000001',
-      table_id: '40000000-0000-4000-8000-000000000102', // Meja 2
+      table_id: '40000000-0000-4000-8000-000000000302', // Meja 2 at Mie Ayam Pak Kumis
       customer_id: '00000000-0000-4000-8000-000000000022',
       waktu_mulai: new Date(nowMs - 20 * 60000).toISOString(),
       waktu_selesai: new Date(nowMs + 70 * 60000).toISOString(),
-      status: 'active',
-    },
-    {
-      id: '45000000-0000-4000-8000-000000000002',
-      table_id: '40000000-0000-4000-8000-000000000106', // Meja 6
-      customer_id: '00000000-0000-4000-8000-000000000021',
-      waktu_mulai: new Date(nowMs - 15 * 60000).toISOString(),
-      waktu_selesai: new Date(nowMs + 75 * 60000).toISOString(),
       status: 'active',
     },
   ];
@@ -607,8 +579,8 @@ export function createInitialDatabase() {
       kode: 'LK-0413',
       store_id: '20000000-0000-4000-8000-000000000001',
       customer_id: '00000000-0000-4000-8000-000000000021',
-      booking_id: '45000000-0000-4000-8000-000000000002',
-      table_nomor: 6,
+      booking_id: null,
+      table_nomor: null,
       sumber: 'online',
       mode_layanan: 'dine_in',
       waktu_ambil: null,
@@ -679,8 +651,8 @@ export function createInitialDatabase() {
       kode: 'LK-0412',
       store_id: '20000000-0000-4000-8000-000000000001',
       customer_id: '00000000-0000-4000-8000-000000000022',
-      booking_id: '45000000-0000-4000-8000-000000000001',
-      table_nomor: 2,
+      booking_id: null,
+      table_nomor: null,
       sumber: 'online',
       mode_layanan: 'dine_in',
       waktu_ambil: null,
