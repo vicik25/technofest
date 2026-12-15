@@ -1,14 +1,5 @@
 /**
- * firebaseConfig.js — isi dengan konfigurasi Firebase Web App untuk push FCM.
- *
- * Cara mengisi:
- *   1. Firebase Console → Project settings → General → Your apps (Web).
- *   2. Salin apiKey, authDomain, projectId, messagingSenderId, appId.
- *   3. Project settings → Cloud Messaging → Web Push certificates → buat key pair,
- *      salin public key ke FCM_VAPID_KEY.
- *   4. Isi juga kredensial service account FCM di Edge Function (lihat
- *      backend/supabase/functions/send-fcm/README.md).
- *
+ * firebaseConfig.js — konfigurasi Firebase Web App untuk push FCM.
  * Selama masih kosong, tombol "Aktifkan Notifikasi Push" tetap memakai
  * Notification API browser (notifikasi lokal) tanpa FCM.
  */
