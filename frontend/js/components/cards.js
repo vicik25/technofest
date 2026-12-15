@@ -232,7 +232,7 @@ export function renderProductMenuCard(product, { cartQty = 0, storeOpen = true, 
   return `
     <article class="menu-card reveal-card ${soldOut ? 'is-soldout' : ''}" data-hue="${hue}">
       <div class="menu-photo-zone" data-action="open-product-detail" data-product-id="${escapeHtml(product.id)}" data-store-slug="${escapeHtml(storeSlug)}">
-        <div class="menu-corner-action" onclick="event.stopPropagation()">${renderDesktopAction()}</div>
+        <div class="menu-corner-action">${renderDesktopAction()}</div>
         <div class="menu-corner-badge">
           <span class="badge" style="background:var(--surface-white);color:var(--ink);">${escapeHtml(product.kategori)}</span>
         </div>
