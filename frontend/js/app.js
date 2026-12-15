@@ -959,6 +959,7 @@ async function handleActionClick(el, event) {
       if (isLive() && !demoToolsEnabled()) throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
       const seq = ++demoLoginSeq;
       const role = el.dataset.role;
+      const demoWa = el.dataset.demoWa || null;
       const redir = el.dataset.redirect;
       const initialTarget = redir || defaultRouteForRole(role, true);
       state.pendingRoute = initialTarget;
@@ -967,7 +968,7 @@ async function handleActionClick(el, event) {
       closeModal();
       renderApp();
       try {
-        const [profile] = await Promise.all([demoQuickLogin(role), delayMs(95)]);
+        const [profile] = await Promise.all([demoQuickLogin({ role, noWa: demoWa }), delayMs(95)]);
         if (seq !== demoLoginSeq) return;
         const nextPath = redir || defaultRouteForRole(profile.role, profile.store);
         await prepareDataForPath(nextPath).catch(() => {});
