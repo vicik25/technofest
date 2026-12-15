@@ -69,6 +69,22 @@
   flex-shrink: 0;
 }
 
+.brand-mark.brand-mark-image {
+  width: 52px;
+  height: 38px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.brand-mark-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .header-nav { display: flex; align-items: center; gap: 6px; }
 
 .header-nav-link {
@@ -663,6 +679,7 @@
   .site-header-inner { gap: 8px; }
   .brand-link { font-size: 1rem; gap: 7px; }
   .brand-mark { width: 32px; height: 32px; }
+  .brand-mark.brand-mark-image { width: 46px; height: 32px; }
   .header-actions { gap: 6px; min-width: 0; }
   .header-actions .btn { padding: 5px 10px; font-size: 0.76rem; min-height: 36px; gap: 4px; }
   .header-cart-btn, .header-role-label { display: none; }

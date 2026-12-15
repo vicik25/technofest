@@ -1,5 +1,8 @@
 # FINDINEER Culinary Illustration & Media Assets
 
+## Brand Identity
+- `logo.png`: Storefront mark displayed beside FINDINEER in the public navigation and loading headers.
+
 ## Original Vector Food Art
 - `dish-showcase.svg`: Reference triptych of the FINDINEER Neo-Brutalist bold-ink illustration language (`#FAF0DA`, `#DF1E1A`, `#F7B917`, `#5EC3EC`, `#FB84B3`, `#59CCA3`, `#141414`).
 - Production inline SVG artwork for store fallback illustrations, animated 4-act Hero food assembly stacks, and takeaway box animations are exported from `frontend/js/foodArt.js` (`FOOD_ART`, `HERO_STACK_LAYERS`, `HERO_TAKEAWAY_BOX`) to render cleanly with zero external CDN failures.
