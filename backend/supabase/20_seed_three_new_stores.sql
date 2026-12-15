@@ -112,6 +112,24 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
+-- 1b. Venue tambahan (Pujasera Alun-alun) jika belum ada
+--     (Seed 06 hanya membuat Foodcourt Pesisir Plaza; frontend demo juga punya venue ini)
+-- ----------------------------------------------------------------------------
+INSERT INTO public.venues (id, nama, slug, alamat, area, maps_url, logo_url, foto_url, created_by)
+VALUES (
+  '10000000-0000-4000-8000-000000000002'::uuid,
+  'Pujasera Alun-alun',
+  'pujasera-alun-alun',
+  'Jl. Alun-alun Timur No. 8, Kec. Singaparna',
+  'Singaparna',
+  'https://maps.app.goo.gl/alunalun',
+  'https://placehold.co/200x200/1e293b/ffffff?text=PA',
+  NULL,
+  '00000000-0000-4000-8000-000000000001'::uuid
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- ----------------------------------------------------------------------------
 -- 2. Toko baru
 -- ----------------------------------------------------------------------------
 INSERT INTO public.stores (
