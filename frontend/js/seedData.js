@@ -33,15 +33,15 @@ function isoDaysAgo(days, hour = 13) {
 export function createInitialDatabase() {
   const demoQrisImg = renderQrDataUrl('ID.CO.QRIS.FINDINEER.WARUNG-AYAM-GEPREK-PESISIR.001', {
     size: 200,
-    fg: '#112452',
+    fg: '#292521',
     bg: '#FFFFFF',
     label: 'QRIS Toko',
   });
 
   const demoProofSvg = renderQrDataUrl('BUKTI-TRANSFER-QRIS-LK-0412-RP45000-LUNAS', {
     size: 220,
-    fg: '#1D6134',
-    bg: '#FAF6EC',
+    fg: '#1C5D36',
+    bg: '#FFF3DF',
     label: 'Simulasi Bukti Bayar',
   });
 
@@ -95,6 +95,9 @@ export function createInitialDatabase() {
       role: 'admin',
       password: 'password123',
     },
+    { id: '00000000-0000-4000-8000-000000000015', nama: 'Teh Nia', no_wa: '6281200000005', role: 'owner', password: 'password123' },
+    { id: '00000000-0000-4000-8000-000000000016', nama: 'Bu Euis', no_wa: '6281200000006', role: 'owner', password: 'password123' },
+    { id: '00000000-0000-4000-8000-000000000017', nama: 'Raka Pratama', no_wa: '6281200000007', role: 'owner', password: 'password123' },
   ];
 
   const venues = [
@@ -136,13 +139,13 @@ export function createInitialDatabase() {
       alamat: 'Jl. Pesisir No. 12, Kec. Cipatujah',
       area: 'Cipatujah',
       maps_url: 'https://maps.app.goo.gl/geprekpesisir',
-      logo_url: '',
-      foto_url: '',
+      logo_url: './assets/images/ayam-geprek-logo.jpg',
+      foto_url: './assets/images/ayam-geprek-banner.jpg',
       jam_buka: makeHours('09:00', '23:59'),
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: true },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: true },
@@ -162,13 +165,13 @@ export function createInitialDatabase() {
       alamat: 'Stand B2, Foodcourt Pesisir Plaza, Cipatujah',
       area: 'Singaparna',
       maps_url: 'https://maps.app.goo.gl/kopisenja',
-      logo_url: '',
-      foto_url: '',
+      logo_url: './assets/images/kopi-senja-logo.jpg',
+      foto_url: './assets/images/kopi-senja-banner.jpg',
       jam_buka: makeHours('08:00', '23:59'),
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: false },
@@ -220,7 +223,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: false },
@@ -246,7 +249,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: false, transfer: false },
@@ -272,7 +275,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: true },
@@ -324,7 +327,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: true },
@@ -350,7 +353,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'approved',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: true, transfer: false },
@@ -456,7 +459,7 @@ export function createInitialDatabase() {
       mode_toko: 'public',
       status_verifikasi: 'pending',
       alasan_tolak: null,
-      pakai_nomor_meja: true,
+      pakai_nomor_meja: false,
       durasi_meja_menit: 90,
       metode_aktif: { take_away: true, dine_in: true, pre_order: false },
       metode_bayar_aktif: { tunai: true, qris: false, transfer: false },
@@ -465,12 +468,94 @@ export function createInitialDatabase() {
       rating_count: 0,
       created_at: isoDaysAgo(3),
     },
+    // 3 toko baru (demo lengkap fitur)
+    {
+      id: '20000000-0000-4000-8000-000000000014',
+      owner_id: '00000000-0000-4000-8000-000000000015',
+      venue_id: '10000000-0000-4000-8000-000000000001',
+      slug: 'seafood-bakar-teh-nia',
+      nama: 'Seafood Bakar Teh Nia',
+      kategori: 'makanan_berat',
+      deskripsi: 'Ikan bakar, cumi saus padang, dan paket seafood segar khas pesisir. Mendukung pre-order untuk acara.',
+      alamat: 'Stand A1, Foodcourt Pesisir Plaza, Cipatujah',
+      area: 'Cipatujah',
+      maps_url: 'https://maps.app.goo.gl/seafoodtehnia',
+      logo_url: 'https://images.unsplash.com/photo-1600175074394-f2f4c500f7ea?auto=format&fit=crop&w=400&h=400&q=80',
+      foto_url: 'https://images.unsplash.com/photo-1600175074394-f2f4c500f7ea?auto=format&fit=crop&w=1200&h=600&q=80',
+      jam_buka: makeHours('10:00', '22:00'),
+      mode_toko: 'public',
+      status_verifikasi: 'approved',
+      alasan_tolak: null,
+      pakai_nomor_meja: false,
+      durasi_meja_menit: 90,
+      metode_aktif: { take_away: true, dine_in: true, pre_order: true },
+      metode_bayar_aktif: { tunai: true, qris: true, transfer: true },
+      preorder_min_jam: 3,
+      rating_avg: 4.7,
+      rating_count: 18,
+      created_at: isoDaysAgo(7),
+    },
+    {
+      id: '20000000-0000-4000-8000-000000000015',
+      owner_id: '00000000-0000-4000-8000-000000000016',
+      venue_id: null,
+      slug: 'dapur-nasi-liwet-bu-euis',
+      nama: 'Dapur Nasi Liwet Bu Euis',
+      kategori: 'makanan_berat',
+      deskripsi: 'Nasi liwet kastrol, ayam goreng serundeng, dan lauk rumahan hangat. Tersedia meja makan (standalone).',
+      alamat: 'Jl. Raya Singaparna No. 45, Singaparna',
+      area: 'Singaparna',
+      maps_url: 'https://maps.app.goo.gl/nasiliwetbueuis',
+      logo_url: 'https://images.unsplash.com/photo-1642653585455-d0be84e20271?auto=format&fit=crop&w=400&h=400&q=80',
+      foto_url: 'https://images.unsplash.com/photo-1642653585455-d0be84e20271?auto=format&fit=crop&w=1200&h=600&q=80',
+      jam_buka: makeHours('08:00', '21:00'),
+      mode_toko: 'public',
+      status_verifikasi: 'approved',
+      alasan_tolak: null,
+      pakai_nomor_meja: true,
+      durasi_meja_menit: 75,
+      metode_aktif: { take_away: true, dine_in: true, pre_order: false },
+      metode_bayar_aktif: { tunai: true, qris: true, transfer: false },
+      preorder_min_jam: 24,
+      rating_avg: 4.8,
+      rating_count: 34,
+      created_at: isoDaysAgo(5),
+    },
+    {
+      id: '20000000-0000-4000-8000-000000000016',
+      owner_id: '00000000-0000-4000-8000-000000000017',
+      venue_id: '10000000-0000-4000-8000-000000000002',
+      slug: 'smoothie-salad-hijau',
+      nama: 'Smoothie & Salad Hijau',
+      kategori: 'kopi_minuman',
+      deskripsi: 'Smoothie buah segar, salad sayur, dan jus detox. Bisa pre-order untuk paket sehat harian.',
+      alamat: 'Stand 3, Pujasera Alun-alun, Singaparna',
+      area: 'Singaparna',
+      maps_url: 'https://maps.app.goo.gl/smoothiesaladhijau',
+      logo_url: 'https://images.unsplash.com/photo-1490731678285-2e5640f5a918?auto=format&fit=crop&w=400&h=400&q=80',
+      foto_url: 'https://images.unsplash.com/photo-1490731678285-2e5640f5a918?auto=format&fit=crop&w=1200&h=600&q=80',
+      jam_buka: makeHours('08:00', '20:00'),
+      mode_toko: 'public',
+      status_verifikasi: 'approved',
+      alasan_tolak: null,
+      pakai_nomor_meja: false,
+      durasi_meja_menit: 60,
+      metode_aktif: { take_away: true, dine_in: true, pre_order: true },
+      metode_bayar_aktif: { tunai: true, qris: true, transfer: true },
+      preorder_min_jam: 2,
+      rating_avg: 4.6,
+      rating_count: 21,
+      created_at: isoDaysAgo(4),
+    },
   ];
 
   const storeSecrets = {
     '20000000-0000-4000-8000-000000000001': '1234',
     '20000000-0000-4000-8000-000000000002': '1234',
     '20000000-0000-4000-8000-000000000011': '1234',
+    '20000000-0000-4000-8000-000000000014': '1234',
+    '20000000-0000-4000-8000-000000000015': '1234',
+    '20000000-0000-4000-8000-000000000016': '1234',
   };
 
   const storePaymentInfo = {
@@ -498,30 +583,34 @@ export function createInitialDatabase() {
       no_rekening: '0192837465501',
       atas_nama: 'Rahmi Kartika',
     },
+    '20000000-0000-4000-8000-000000000014': {
+      store_id: '20000000-0000-4000-8000-000000000014',
+      qris_url: demoQrisImg,
+      nama_merchant: 'Seafood Bakar Teh Nia',
+      bank: 'Bank Mandiri',
+      no_rekening: '1310012345678',
+      atas_nama: 'Nia Kurniasih',
+    },
+    '20000000-0000-4000-8000-000000000015': {
+      store_id: '20000000-0000-4000-8000-000000000015',
+      qris_url: demoQrisImg,
+      nama_merchant: 'Dapur Nasi Liwet Bu Euis',
+      bank: null,
+      no_rekening: null,
+      atas_nama: null,
+    },
+    '20000000-0000-4000-8000-000000000016': {
+      store_id: '20000000-0000-4000-8000-000000000016',
+      qris_url: demoQrisImg,
+      nama_merchant: 'Smoothie & Salad Hijau',
+      bank: 'Bank BSI',
+      no_rekening: '7001234567',
+      atas_nama: 'Raka Pratama',
+    },
   };
 
-  // Shared venue tables & standalone store tables
+  // Standalone store tables only (foodcourt shared tables disabled per 16_disable_foodcourt_tables.sql)
   const storeTables = [];
-  for (let i = 1; i <= 8; i++) {
-    storeTables.push({
-      id: `40000000-0000-4000-8000-00000000010${i}`,
-      venue_id: '10000000-0000-4000-8000-000000000001',
-      store_id: null,
-      nomor: i,
-      kapasitas: i <= 4 ? 4 : 6,
-      aktif: true,
-    });
-  }
-  for (let i = 1; i <= 6; i++) {
-    storeTables.push({
-      id: `40000000-0000-4000-8000-00000000020${i}`,
-      venue_id: '10000000-0000-4000-8000-000000000002',
-      store_id: null,
-      nomor: i,
-      kapasitas: 4,
-      aktif: true,
-    });
-  }
   for (let i = 1; i <= 6; i++) {
     storeTables.push({
       id: `40000000-0000-4000-8000-00000000030${i}`,
@@ -532,58 +621,90 @@ export function createInitialDatabase() {
       aktif: true,
     });
   }
+  // Meja standalone untuk Dapur Nasi Liwet Bu Euis (pakai_nomor_meja: true)
+  for (let i = 1; i <= 5; i++) {
+    storeTables.push({
+      id: `40000000-0000-4000-8000-00000000050${i}`,
+      venue_id: null,
+      store_id: '20000000-0000-4000-8000-000000000015',
+      nomor: i,
+      kapasitas: i <= 2 ? 2 : 4,
+      aktif: true,
+    });
+  }
 
   const products = [
     // Store 1: Warung Ayam Geprek Pesisir (matches Doc 4.10 & 4.14 simulation example!)
-    { id: '30000000-0000-4000-8000-000000000001', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Ayam geprek original', kategori: 'Ayam', harga: 15000, hpp: 9000, stok: 42, ambang_stok: 10, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000002', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Ayam geprek keju', kategori: 'Ayam', harga: 20000, hpp: 12500, stok: 30, ambang_stok: 8, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000003', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Es teh manis', kategori: 'Minuman', harga: 5000, hpp: 1500, stok: 88, ambang_stok: 15, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000004', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Tempe goreng', kategori: 'Pelengkap', harga: 6000, hpp: 2500, stok: 3, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000005', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Nasi putih', kategori: 'Pelengkap', harga: 5000, hpp: 1800, stok: 4, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000006', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Es jeruk segar', kategori: 'Minuman', harga: 6000, hpp: 2400, stok: 22, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000007', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Tahu crispy', kategori: 'Pelengkap', harga: 5000, hpp: 2000, stok: 0, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000008', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Sambal tambahan', kategori: 'Pelengkap', harga: 2000, hpp: 800, stok: 60, ambang_stok: 10, foto_url: '', aktif: false },
+    { id: '30000000-0000-4000-8000-000000000001', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Ayam geprek original', kategori: 'Ayam', harga: 15000, hpp: 9000, stok: 42, ambang_stok: 10, foto_url: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000002', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Ayam geprek keju', kategori: 'Ayam', harga: 20000, hpp: 12500, stok: 30, ambang_stok: 8, foto_url: 'https://images.unsplash.com/photo-1562967916-eb82221dfb92?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000003', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Es teh manis', kategori: 'Minuman', harga: 5000, hpp: 1500, stok: 88, ambang_stok: 15, foto_url: 'https://images.unsplash.com/photo-1499638673689-79a0b5115d87?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000004', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Tempe goreng', kategori: 'Pelengkap', harga: 6000, hpp: 2500, stok: 3, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000005', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Nasi putih', kategori: 'Pelengkap', harga: 5000, hpp: 1800, stok: 4, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1561741888-ffd754a0f18e?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000006', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Es jeruk segar', kategori: 'Minuman', harga: 6000, hpp: 2400, stok: 22, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000007', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Tahu crispy', kategori: 'Pelengkap', harga: 5000, hpp: 2000, stok: 0, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1541518763669-27fef04b14ea?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000008', store_id: '20000000-0000-4000-8000-000000000001', nama: 'Sambal tambahan', kategori: 'Pelengkap', harga: 2000, hpp: 800, stok: 60, ambang_stok: 10, foto_url: 'https://images.unsplash.com/photo-1562565652-a0d8f0c59eb4?auto=format&fit=crop&w=800&h=800&q=75', aktif: false },
 
     // Store 2: Kopi Senja
-    { id: '30000000-0000-4000-8000-000000000011', store_id: '20000000-0000-4000-8000-000000000002', nama: 'Kopi susu senja', kategori: 'Kopi', harga: 18000, hpp: 7500, stok: 45, ambang_stok: 10, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000012', store_id: '20000000-0000-4000-8000-000000000002', nama: 'Americano dingin', kategori: 'Kopi', harga: 15000, hpp: 5000, stok: 32, ambang_stok: 8, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000013', store_id: '20000000-0000-4000-8000-000000000002', nama: 'Matcha latte', kategori: 'Non-Kopi', harga: 20000, hpp: 8500, stok: 18, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000014', store_id: '20000000-0000-4000-8000-000000000002', nama: 'Croissant mentega', kategori: 'Pastry', harga: 16000, hpp: 8000, stok: 4, ambang_stok: 5, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000011', store_id: '20000000-0000-4000-8000-000000000002', nama: 'Kopi susu senja', kategori: 'Kopi', harga: 18000, hpp: 7500, stok: 45, ambang_stok: 10, foto_url: 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000012', store_id: '20000000-0000-4000-8000-000000000002', nama: 'Americano dingin', kategori: 'Kopi', harga: 15000, hpp: 5000, stok: 32, ambang_stok: 8, foto_url: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000013', store_id: '20000000-0000-4000-8000-000000000002', nama: 'Matcha latte', kategori: 'Non-Kopi', harga: 20000, hpp: 8500, stok: 18, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000014', store_id: '20000000-0000-4000-8000-000000000002', nama: 'Croissant mentega', kategori: 'Pastry', harga: 16000, hpp: 8000, stok: 4, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
 
     // Store 3..10 Menus
-    { id: '30000000-0000-4000-8000-000000000021', store_id: '20000000-0000-4000-8000-000000000003', nama: 'Paket Kue Basah Isi 6', kategori: 'Kue Basah', harga: 22000, hpp: 12000, stok: 15, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000022', store_id: '20000000-0000-4000-8000-000000000003', nama: 'Risoles Mayo (4 pcs)', kategori: 'Gorengan', harga: 16000, hpp: 8000, stok: 20, ambang_stok: 5, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000021', store_id: '20000000-0000-4000-8000-000000000003', nama: 'Paket Kue Basah Isi 6', kategori: 'Kue Basah', harga: 22000, hpp: 12000, stok: 15, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1563729784474-d77dbb933a9e?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000022', store_id: '20000000-0000-4000-8000-000000000003', nama: 'Risoles Mayo (4 pcs)', kategori: 'Gorengan', harga: 16000, hpp: 8000, stok: 20, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
 
-    { id: '30000000-0000-4000-8000-000000000031', store_id: '20000000-0000-4000-8000-000000000004', nama: 'Bakso urat komplit', kategori: 'Bakso', harga: 18000, hpp: 10500, stok: 35, ambang_stok: 8, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000032', store_id: '20000000-0000-4000-8000-000000000004', nama: 'Mie yamin bakso', kategori: 'Mie', harga: 17000, hpp: 9500, stok: 28, ambang_stok: 8, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000031', store_id: '20000000-0000-4000-8000-000000000004', nama: 'Bakso urat komplit', kategori: 'Bakso', harga: 18000, hpp: 10500, stok: 35, ambang_stok: 8, foto_url: 'https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000032', store_id: '20000000-0000-4000-8000-000000000004', nama: 'Mie yamin bakso', kategori: 'Mie', harga: 17000, hpp: 9500, stok: 28, ambang_stok: 8, foto_url: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
 
-    { id: '30000000-0000-4000-8000-000000000041', store_id: '20000000-0000-4000-8000-000000000005', nama: 'Es teler alpukat', kategori: 'Es', harga: 15000, hpp: 7500, stok: 26, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000042', store_id: '20000000-0000-4000-8000-000000000005', nama: 'Es campur ceria', kategori: 'Es', harga: 13000, hpp: 6000, stok: 30, ambang_stok: 5, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000041', store_id: '20000000-0000-4000-8000-000000000005', nama: 'Es teler alpukat', kategori: 'Es', harga: 15000, hpp: 7500, stok: 26, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000042', store_id: '20000000-0000-4000-8000-000000000005', nama: 'Es campur ceria', kategori: 'Es', harga: 13000, hpp: 6000, stok: 30, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1501443762994-82bd5dace89a?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
 
-    { id: '30000000-0000-4000-8000-000000000051', store_id: '20000000-0000-4000-8000-000000000006', nama: 'Soto daging + nasi', kategori: 'Soto', harga: 22000, hpp: 12000, stok: 30, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000052', store_id: '20000000-0000-4000-8000-000000000006', nama: 'Teh tawar hangat', kategori: 'Minuman', harga: 3000, hpp: 900, stok: 50, ambang_stok: 10, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000051', store_id: '20000000-0000-4000-8000-000000000006', nama: 'Soto daging + nasi', kategori: 'Soto', harga: 22000, hpp: 12000, stok: 30, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000052', store_id: '20000000-0000-4000-8000-000000000006', nama: 'Teh tawar hangat', kategori: 'Minuman', harga: 3000, hpp: 900, stok: 50, ambang_stok: 10, foto_url: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
 
-    { id: '30000000-0000-4000-8000-000000000061', store_id: '20000000-0000-4000-8000-000000000007', nama: 'Roti bakar cokelat keju', kategori: 'Roti', harga: 17000, hpp: 8200, stok: 24, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000062', store_id: '20000000-0000-4000-8000-000000000007', nama: 'Roti sobek susu', kategori: 'Roti', harga: 24000, hpp: 13000, stok: 12, ambang_stok: 4, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000061', store_id: '20000000-0000-4000-8000-000000000007', nama: 'Roti bakar cokelat keju', kategori: 'Roti', harga: 17000, hpp: 8200, stok: 24, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1484723091739-30a097e8f929?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000062', store_id: '20000000-0000-4000-8000-000000000007', nama: 'Roti sobek susu', kategori: 'Roti', harga: 24000, hpp: 13000, stok: 12, ambang_stok: 4, foto_url: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
 
-    { id: '30000000-0000-4000-8000-000000000071', store_id: '20000000-0000-4000-8000-000000000008', nama: 'Martabak manis cokelat keju', kategori: 'Manis', harga: 35000, hpp: 18500, stok: 18, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000072', store_id: '20000000-0000-4000-8000-000000000008', nama: 'Martabak telur spesial', kategori: 'Asin', harga: 32000, hpp: 17000, stok: 16, ambang_stok: 5, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000071', store_id: '20000000-0000-4000-8000-000000000008', nama: 'Martabak manis cokelat keju', kategori: 'Manis', harga: 35000, hpp: 18500, stok: 18, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1562376552-0d160a2f238d?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000072', store_id: '20000000-0000-4000-8000-000000000008', nama: 'Martabak telur spesial', kategori: 'Asin', harga: 32000, hpp: 17000, stok: 16, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1506084868230-bb9d95c24759?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
 
-    { id: '30000000-0000-4000-8000-000000000081', store_id: '20000000-0000-4000-8000-000000000009', nama: 'Wedang jahe merah', kategori: 'Herbal', harga: 12000, hpp: 4800, stok: 30, ambang_stok: 5, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000082', store_id: '20000000-0000-4000-8000-000000000009', nama: 'Kunyit asem botol 350ml', kategori: 'Herbal', harga: 14000, hpp: 5500, stok: 22, ambang_stok: 5, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000081', store_id: '20000000-0000-4000-8000-000000000009', nama: 'Wedang jahe merah', kategori: 'Herbal', harga: 12000, hpp: 4800, stok: 30, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000082', store_id: '20000000-0000-4000-8000-000000000009', nama: 'Kunyit asem botol 350ml', kategori: 'Herbal', harga: 14000, hpp: 5500, stok: 22, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
 
-    { id: '30000000-0000-4000-8000-000000000091', store_id: '20000000-0000-4000-8000-000000000010', nama: 'Mie ayam jamur pangsit', kategori: 'Mie', harga: 16000, hpp: 8500, stok: 32, ambang_stok: 6, foto_url: '', aktif: true },
-    { id: '30000000-0000-4000-8000-000000000092', store_id: '20000000-0000-4000-8000-000000000010', nama: 'Es teh tawar', kategori: 'Minuman', harga: 3000, hpp: 700, stok: 50, ambang_stok: 10, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000091', store_id: '20000000-0000-4000-8000-000000000010', nama: 'Mie ayam jamur pangsit', kategori: 'Mie', harga: 16000, hpp: 8500, stok: 32, ambang_stok: 6, foto_url: 'https://images.unsplash.com/photo-1612929633738-8fe44f7ec841?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000092', store_id: '20000000-0000-4000-8000-000000000010', nama: 'Es teh tawar', kategori: 'Minuman', harga: 3000, hpp: 700, stok: 50, ambang_stok: 10, foto_url: 'https://images.unsplash.com/photo-1499638673689-79a0b5115d87?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
 
-    { id: '30000000-0000-4000-8000-000000000101', store_id: '20000000-0000-4000-8000-000000000011', nama: 'Nasi uduk ayam goreng', kategori: 'Paket', harga: 18000, hpp: 10000, stok: 40, ambang_stok: 8, foto_url: '', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000101', store_id: '20000000-0000-4000-8000-000000000011', nama: 'Nasi uduk ayam goreng', kategori: 'Paket', harga: 18000, hpp: 10000, stok: 40, ambang_stok: 8, foto_url: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+
+    // Store 14: Seafood Bakar Teh Nia (foodcourt, preorder, qris+transfer)
+    { id: '30000000-0000-4000-8000-000000000141', store_id: '20000000-0000-4000-8000-000000000014', nama: 'Ikan bakar sambal kecap', kategori: 'Seafood', harga: 28000, hpp: 16000, stok: 20, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000142', store_id: '20000000-0000-4000-8000-000000000014', nama: 'Cumi saus padang', kategori: 'Seafood', harga: 32000, hpp: 18500, stok: 15, ambang_stok: 4, foto_url: 'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000143', store_id: '20000000-0000-4000-8000-000000000014', nama: 'Paket seafood 2 orang', kategori: 'Paket', harga: 75000, hpp: 42000, stok: 10, ambang_stok: 3, foto_url: 'https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000144', store_id: '20000000-0000-4000-8000-000000000014', nama: 'Nasi putih', kategori: 'Pelengkap', harga: 5000, hpp: 1800, stok: 60, ambang_stok: 10, foto_url: 'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000145', store_id: '20000000-0000-4000-8000-000000000014', nama: 'Es kelapa muda', kategori: 'Minuman', harga: 12000, hpp: 5000, stok: 25, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1536657464919-892534f60d6e?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+
+    // Store 15: Dapur Nasi Liwet Bu Euis (standalone, meja, qris only)
+    { id: '30000000-0000-4000-8000-000000000151', store_id: '20000000-0000-4000-8000-000000000015', nama: 'Nasi liwet ayam komplit', kategori: 'Nasi', harga: 25000, hpp: 13500, stok: 35, ambang_stok: 8, foto_url: 'https://images.unsplash.com/photo-1596560548464-f010549b84d7?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000152', store_id: '20000000-0000-4000-8000-000000000015', nama: 'Nasi liwet telur asin', kategori: 'Nasi', harga: 20000, hpp: 10000, stok: 30, ambang_stok: 8, foto_url: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000153', store_id: '20000000-0000-4000-8000-000000000015', nama: 'Ayam goreng serundeng', kategori: 'Lauk', harga: 12000, hpp: 7000, stok: 28, ambang_stok: 6, foto_url: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000154', store_id: '20000000-0000-4000-8000-000000000015', nama: 'Tahu tempe goreng', kategori: 'Lauk', harga: 8000, hpp: 3500, stok: 40, ambang_stok: 8, foto_url: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000155', store_id: '20000000-0000-4000-8000-000000000015', nama: 'Es teh manis', kategori: 'Minuman', harga: 5000, hpp: 1500, stok: 50, ambang_stok: 10, foto_url: 'https://images.unsplash.com/photo-1499638673689-79a0b5115d87?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+
+    // Store 16: Smoothie & Salad Hijau (foodcourt, preorder, qris+transfer)
+    { id: '30000000-0000-4000-8000-000000000161', store_id: '20000000-0000-4000-8000-000000000016', nama: 'Smoothie mangga pisang', kategori: 'Smoothie', harga: 18000, hpp: 8500, stok: 24, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1638176066666-ffb2f013c7dd?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000162', store_id: '20000000-0000-4000-8000-000000000016', nama: 'Smoothie berry mix', kategori: 'Smoothie', harga: 22000, hpp: 11500, stok: 18, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000163', store_id: '20000000-0000-4000-8000-000000000016', nama: 'Salad sayur ayam panggang', kategori: 'Salad', harga: 28000, hpp: 15000, stok: 14, ambang_stok: 4, foto_url: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000164', store_id: '20000000-0000-4000-8000-000000000016', nama: 'Jus detox hijau', kategori: 'Jus', harga: 16000, hpp: 7000, stok: 20, ambang_stok: 5, foto_url: 'https://images.unsplash.com/photo-1610970881699-44a5587cabec?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
+    { id: '30000000-0000-4000-8000-000000000165', store_id: '20000000-0000-4000-8000-000000000016', nama: 'Granola bowl', kategori: 'Salad', harga: 24000, hpp: 12000, stok: 12, ambang_stok: 3, foto_url: 'https://images.unsplash.com/photo-1494597564530-871f2b93ac55?auto=format&fit=crop&w=800&h=800&q=75', aktif: true },
   ];
 
-  // Table bookings (Meja 2 & Meja 6 currently occupied in Foodcourt Pesisir Plaza)
+  // Table bookings for standalone table-enabled store
   const nowMs = Date.now();
   const tableBookings = [
     {
       id: '45000000-0000-4000-8000-000000000001',
-      table_id: '40000000-0000-4000-8000-000000000102', // Meja 2
+      table_id: '40000000-0000-4000-8000-000000000302', // Meja 2 at Mie Ayam Pak Kumis
       customer_id: '00000000-0000-4000-8000-000000000022',
       waktu_mulai: new Date(nowMs - 20 * 60000).toISOString(),
       waktu_selesai: new Date(nowMs + 70 * 60000).toISOString(),
@@ -591,10 +712,10 @@ export function createInitialDatabase() {
     },
     {
       id: '45000000-0000-4000-8000-000000000002',
-      table_id: '40000000-0000-4000-8000-000000000106', // Meja 6
+      table_id: '40000000-0000-4000-8000-000000000501', // Meja 1 Dapur Nasi Liwet Bu Euis
       customer_id: '00000000-0000-4000-8000-000000000021',
-      waktu_mulai: new Date(nowMs - 15 * 60000).toISOString(),
-      waktu_selesai: new Date(nowMs + 75 * 60000).toISOString(),
+      waktu_mulai: new Date(nowMs - 10 * 60000).toISOString(),
+      waktu_selesai: new Date(nowMs + 65 * 60000).toISOString(),
       status: 'active',
     },
   ];
@@ -607,8 +728,8 @@ export function createInitialDatabase() {
       kode: 'LK-0413',
       store_id: '20000000-0000-4000-8000-000000000001',
       customer_id: '00000000-0000-4000-8000-000000000021',
-      booking_id: '45000000-0000-4000-8000-000000000002',
-      table_nomor: 6,
+      booking_id: null,
+      table_nomor: null,
       sumber: 'online',
       mode_layanan: 'dine_in',
       waktu_ambil: null,
@@ -679,8 +800,8 @@ export function createInitialDatabase() {
       kode: 'LK-0412',
       store_id: '20000000-0000-4000-8000-000000000001',
       customer_id: '00000000-0000-4000-8000-000000000022',
-      booking_id: '45000000-0000-4000-8000-000000000001',
-      table_nomor: 2,
+      booking_id: null,
+      table_nomor: null,
       sumber: 'online',
       mode_layanan: 'dine_in',
       waktu_ambil: null,
@@ -852,6 +973,206 @@ export function createInitialDatabase() {
     },
   ];
 
+  // --- Orders for 3 new stores (showcasing features) ---
+  // Store 14 Seafood Bakar Teh Nia: active preorder (transfer, waiting confirmation) + completed
+  orders.push(
+    {
+      id: '50000000-0000-4000-8000-000000001401',
+      kode: 'LK-1401',
+      store_id: '20000000-0000-4000-8000-000000000014',
+      customer_id: '00000000-0000-4000-8000-000000000021',
+      booking_id: null,
+      table_nomor: null,
+      sumber: 'online',
+      mode_layanan: 'pre_order',
+      waktu_ambil: new Date(Date.now() + 4 * 3600 * 1000).toISOString(),
+      nomor_antrean: 1,
+      nama_pelanggan: 'Rina Anggraini',
+      no_wa_pelanggan: '6281300000001',
+      catatan: 'Pre-order untuk makan siang rombongan, sambal dipisah.',
+      status_pesanan: 'placed',
+      status_bayar: 'waiting_confirmation',
+      alasan_tolak: null,
+      total: 131000,
+      created_at: isoHoursAgo(0.5),
+      items: [
+        { product_id: '30000000-0000-4000-8000-000000000143', nama_snapshot: 'Paket seafood 2 orang', harga_snapshot: 75000, hpp_snapshot: 42000, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000141', nama_snapshot: 'Ikan bakar sambal kecap', harga_snapshot: 28000, hpp_snapshot: 16000, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000144', nama_snapshot: 'Nasi putih', harga_snapshot: 5000, hpp_snapshot: 1800, qty: 2 },
+        { product_id: '30000000-0000-4000-8000-000000000145', nama_snapshot: 'Es kelapa muda', harga_snapshot: 12000, hpp_snapshot: 5000, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000145', nama_snapshot: 'Es kelapa muda', harga_snapshot: 12000, hpp_snapshot: 5000, qty: 1 },
+      ],
+      payment: { metode: 'transfer', nominal: 131000, status: 'waiting_confirmation', bukti_url: demoProofSvg, bukti_diunggah_at: isoHoursAgo(0.4), alasan_bukti_ditolak: null, uang_diterima: null, kembalian: null },
+      quick_messages: [],
+    },
+    {
+      id: '50000000-0000-4000-8000-000000001402',
+      kode: 'LK-1402',
+      store_id: '20000000-0000-4000-8000-000000000014',
+      customer_id: '00000000-0000-4000-8000-000000000022',
+      booking_id: null,
+      table_nomor: null,
+      sumber: 'online',
+      mode_layanan: 'dine_in',
+      waktu_ambil: null,
+      nomor_antrean: 2,
+      nama_pelanggan: 'Dewi Lestari',
+      no_wa_pelanggan: '6281300000002',
+      catatan: '',
+      status_pesanan: 'completed',
+      status_bayar: 'paid',
+      alasan_tolak: null,
+      total: 60000,
+      created_at: isoDaysAgo(1, 12),
+      items: [
+        { product_id: '30000000-0000-4000-8000-000000000141', nama_snapshot: 'Ikan bakar sambal kecap', harga_snapshot: 28000, hpp_snapshot: 16000, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000142', nama_snapshot: 'Cumi saus padang', harga_snapshot: 32000, hpp_snapshot: 18500, qty: 1 },
+      ],
+      payment: { metode: 'qris', nominal: 60000, status: 'paid', paid_at: isoDaysAgo(1, 12) },
+      quick_messages: [],
+    },
+    {
+      id: '50000000-0000-4000-8000-000000001403',
+      kode: 'LK-1403',
+      store_id: '20000000-0000-4000-8000-000000000014',
+      customer_id: null,
+      booking_id: null,
+      table_nomor: null,
+      sumber: 'pos',
+      mode_layanan: 'take_away',
+      waktu_ambil: null,
+      nomor_antrean: null,
+      nama_pelanggan: 'Pelanggan Kasir',
+      no_wa_pelanggan: null,
+      catatan: null,
+      status_pesanan: 'completed',
+      status_bayar: 'paid',
+      alasan_tolak: null,
+      total: 45000,
+      created_at: isoDaysAgo(1, 18),
+      items: [
+        { product_id: '30000000-0000-4000-8000-000000000141', nama_snapshot: 'Ikan bakar sambal kecap', harga_snapshot: 28000, hpp_snapshot: 16000, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000145', nama_snapshot: 'Es kelapa muda', harga_snapshot: 12000, hpp_snapshot: 5000, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000144', nama_snapshot: 'Nasi putih', harga_snapshot: 5000, hpp_snapshot: 1800, qty: 1 },
+      ],
+      payment: { metode: 'tunai', nominal: 45000, uang_diterima: 50000, kembalian: 5000, status: 'paid', paid_at: isoDaysAgo(1, 18) },
+      quick_messages: [],
+    }
+  );
+
+  // Store 15 Dapur Nasi Liwet Bu Euis: dine-in with table (standalone) + completed
+  orders.push(
+    {
+      id: '50000000-0000-4000-8000-000000001501',
+      kode: 'LK-1501',
+      store_id: '20000000-0000-4000-8000-000000000015',
+      customer_id: '00000000-0000-4000-8000-000000000021',
+      booking_id: '45000000-0000-4000-8000-000000000002',
+      table_nomor: 1,
+      sumber: 'online',
+      mode_layanan: 'dine_in',
+      waktu_ambil: null,
+      nomor_antrean: 1,
+      nama_pelanggan: 'Rina Anggraini',
+      no_wa_pelanggan: '6281300000001',
+      catatan: 'Makan di tempat meja 1.',
+      status_pesanan: 'preparing',
+      status_bayar: 'paid',
+      alasan_tolak: null,
+      total: 50000,
+      created_at: isoHoursAgo(0.6),
+      items: [
+        { product_id: '30000000-0000-4000-8000-000000000151', nama_snapshot: 'Nasi liwet ayam komplit', harga_snapshot: 25000, hpp_snapshot: 13500, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000152', nama_snapshot: 'Nasi liwet telur asin', harga_snapshot: 20000, hpp_snapshot: 10000, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000155', nama_snapshot: 'Es teh manis', harga_snapshot: 5000, hpp_snapshot: 1500, qty: 1 },
+      ],
+      payment: { metode: 'qris', nominal: 50000, status: 'paid', bukti_url: demoProofSvg, paid_at: isoHoursAgo(0.55) },
+      quick_messages: [],
+    },
+    {
+      id: '50000000-0000-4000-8000-000000001502',
+      kode: 'LK-1502',
+      store_id: '20000000-0000-4000-8000-000000000015',
+      customer_id: '00000000-0000-4000-8000-000000000022',
+      booking_id: null,
+      table_nomor: null,
+      sumber: 'online',
+      mode_layanan: 'take_away',
+      waktu_ambil: null,
+      nomor_antrean: 2,
+      nama_pelanggan: 'Dewi Lestari',
+      no_wa_pelanggan: '6281300000002',
+      catatan: '',
+      status_pesanan: 'completed',
+      status_bayar: 'paid',
+      alasan_tolak: null,
+      total: 33000,
+      created_at: isoDaysAgo(2, 11),
+      items: [
+        { product_id: '30000000-0000-4000-8000-000000000151', nama_snapshot: 'Nasi liwet ayam komplit', harga_snapshot: 25000, hpp_snapshot: 13500, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000154', nama_snapshot: 'Tahu tempe goreng', harga_snapshot: 8000, hpp_snapshot: 3500, qty: 1 },
+      ],
+      payment: { metode: 'tunai', nominal: 33000, status: 'paid', paid_at: isoDaysAgo(2, 11) },
+      quick_messages: [],
+    }
+  );
+
+  // Store 16 Smoothie & Salad Hijau: active preorder (qris unpaid) + completed + review source
+  orders.push(
+    {
+      id: '50000000-0000-4000-8000-000000001601',
+      kode: 'LK-1601',
+      store_id: '20000000-0000-4000-8000-000000000016',
+      customer_id: '00000000-0000-4000-8000-000000000021',
+      booking_id: null,
+      table_nomor: null,
+      sumber: 'online',
+      mode_layanan: 'pre_order',
+      waktu_ambil: new Date(Date.now() + 3 * 3600 * 1000).toISOString(),
+      nomor_antrean: 1,
+      nama_pelanggan: 'Rina Anggraini',
+      no_wa_pelanggan: '6281300000001',
+      catatan: 'Pickup jam 3 sore, tolong tanpa gula tambahan.',
+      status_pesanan: 'placed',
+      status_bayar: 'unpaid',
+      alasan_tolak: null,
+      total: 46000,
+      created_at: isoHoursAgo(0.2),
+      items: [
+        { product_id: '30000000-0000-4000-8000-000000000161', nama_snapshot: 'Smoothie mangga pisang', harga_snapshot: 18000, hpp_snapshot: 8500, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000163', nama_snapshot: 'Salad sayur ayam panggang', harga_snapshot: 28000, hpp_snapshot: 15000, qty: 1 },
+      ],
+      payment: { metode: 'qris', nominal: 46000, status: 'unpaid', bukti_url: null, bukti_diunggah_at: null, alasan_bukti_ditolak: null, uang_diterima: null, kembalian: null },
+      quick_messages: [],
+    },
+    {
+      id: '50000000-0000-4000-8000-000000001602',
+      kode: 'LK-1602',
+      store_id: '20000000-0000-4000-8000-000000000016',
+      customer_id: '00000000-0000-4000-8000-000000000021',
+      booking_id: null,
+      table_nomor: null,
+      sumber: 'online',
+      mode_layanan: 'take_away',
+      waktu_ambil: null,
+      nomor_antrean: 2,
+      nama_pelanggan: 'Rina Anggraini',
+      no_wa_pelanggan: '6281300000001',
+      catatan: '',
+      status_pesanan: 'completed',
+      status_bayar: 'paid',
+      alasan_tolak: null,
+      total: 40000,
+      created_at: isoDaysAgo(1, 9),
+      items: [
+        { product_id: '30000000-0000-4000-8000-000000000161', nama_snapshot: 'Smoothie mangga pisang', harga_snapshot: 18000, hpp_snapshot: 8500, qty: 1 },
+        { product_id: '30000000-0000-4000-8000-000000000162', nama_snapshot: 'Smoothie berry mix', harga_snapshot: 22000, hpp_snapshot: 11500, qty: 1 },
+      ],
+      payment: { metode: 'qris', nominal: 40000, status: 'paid', paid_at: isoDaysAgo(1, 9) },
+      quick_messages: [],
+    }
+  );
+
   // Add realistic 6 previous days of completed+paid orders for Store 1 (both online & pos)
   const dailyPatterns = [
     { day: 1, onlineQty: 18, posQty: 26, hour: 12 },
@@ -962,6 +1283,39 @@ export function createInitialDatabase() {
       disembunyikan: false,
       created_at: isoDaysAgo(3, 10),
     },
+    {
+      id: '80000000-0000-4000-8000-000000000005',
+      order_id: '50000000-0000-4000-8000-000000001402',
+      store_id: '20000000-0000-4000-8000-000000000014',
+      customer_id: '00000000-0000-4000-8000-000000000022',
+      nama_pelanggan: 'Dewi Lestari',
+      rating: 5,
+      komentar: 'Ikan bakarnya segar, bumbu meresap. Cocok buat makan rame-rame.',
+      disembunyikan: false,
+      created_at: isoDaysAgo(1, 14),
+    },
+    {
+      id: '80000000-0000-4000-8000-000000000006',
+      order_id: '50000000-0000-4000-8000-000000001502',
+      store_id: '20000000-0000-4000-8000-000000000015',
+      customer_id: '00000000-0000-4000-8000-000000000022',
+      nama_pelanggan: 'Dewi Lestari',
+      rating: 5,
+      komentar: 'Nasi liwetnya wangi, lauknya lengkap. Porsi kenyang.',
+      disembunyikan: false,
+      created_at: isoDaysAgo(2, 13),
+    },
+    {
+      id: '80000000-0000-4000-8000-000000000007',
+      order_id: '50000000-0000-4000-8000-000000001602',
+      store_id: '20000000-0000-4000-8000-000000000016',
+      customer_id: '00000000-0000-4000-8000-000000000021',
+      nama_pelanggan: 'Rina Anggraini',
+      rating: 4,
+      komentar: 'Smoothienya segar dan tidak terlalu manis, recommended.',
+      disembunyikan: false,
+      created_at: isoDaysAgo(1, 10),
+    },
   ];
 
   const expenses = [
@@ -986,6 +1340,15 @@ export function createInitialDatabase() {
       nominal: 1050000,
       tanggal: isoDaysAgo(1).slice(0, 10),
     },
+    // Store 14: Seafood Bakar Teh Nia
+    { id: '90000000-0000-4000-8000-000000000014', store_id: '20000000-0000-4000-8000-000000000014', nama: 'Sewa stand foodcourt', nominal: 1200000, tanggal: isoDaysAgo(6).slice(0, 10) },
+    { id: '90000000-0000-4000-8000-000000000015', store_id: '20000000-0000-4000-8000-000000000014', nama: 'Beli es batu & gas', nominal: 250000, tanggal: isoDaysAgo(2).slice(0, 10) },
+    // Store 15: Dapur Nasi Liwet Bu Euis
+    { id: '90000000-0000-4000-8000-000000000016', store_id: '20000000-0000-4000-8000-000000000015', nama: 'Belanja bahan pasar', nominal: 600000, tanggal: isoDaysAgo(1).slice(0, 10) },
+    { id: '90000000-0000-4000-8000-000000000017', store_id: '20000000-0000-4000-8000-000000000015', nama: 'Gas & minyak', nominal: 180000, tanggal: isoDaysAgo(3).slice(0, 10) },
+    // Store 16: Smoothie & Salad Hijau
+    { id: '90000000-0000-4000-8000-000000000018', store_id: '20000000-0000-4000-8000-000000000016', nama: 'Sewa stand foodcourt', nominal: 900000, tanggal: isoDaysAgo(5).slice(0, 10) },
+    { id: '90000000-0000-4000-8000-000000000019', store_id: '20000000-0000-4000-8000-000000000016', nama: 'Beli buah segar', nominal: 350000, tanggal: isoDaysAgo(1).slice(0, 10) },
   ];
 
   const notifications = [
@@ -1006,6 +1369,15 @@ export function createInitialDatabase() {
       isi: 'Pelanggan Rina Anggraini mengunggah bukti bayar QRIS Rp45.000. Silakan cek mutasi dan konfirmasi.',
       sudah_dibaca: false,
       created_at: isoHoursAgo(0.25),
+    },
+    {
+      id: 'a0000000-0000-4000-8000-000000000003',
+      user_id: '00000000-0000-4000-8000-000000000015',
+      order_id: '50000000-0000-4000-8000-000000001401',
+      judul: 'Bukti Transfer Diunggah (#LK-1401)',
+      isi: 'Pelanggan Rina Anggraini mengunggah bukti bayar transfer Rp131.000 untuk pre-order. Silakan cek mutasi.',
+      sudah_dibaca: false,
+      created_at: isoHoursAgo(0.4),
     },
   ];
 

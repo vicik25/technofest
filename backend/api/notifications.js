@@ -28,6 +28,19 @@ export async function registerPushToken(token, platform = 'web') {
   return data;
 }
 
+export async function unregisterPushToken(token) {
+  const session = await getSession();
+  if (!session?.user) return;
+
+  const { error } = await supabase
+    .from('push_tokens')
+    .delete()
+    .eq('user_id', session.user.id)
+    .eq('token', token);
+
+  if (error) throw error;
+}
+
 export async function fetchNotifications() {
   const session = await getSession();
   if (!session?.user) return [];
@@ -44,10 +57,14 @@ export async function fetchNotifications() {
 }
 
 export async function markNotificationRead(notificationId) {
+  const session = await getSession();
+  if (!session?.user) throw new Error('Silakan masuk terlebih dahulu.');
+
   const { error } = await supabase
     .from('notifications')
     .update({ sudah_dibaca: true })
-    .eq('id', notificationId);
+    .eq('id', notificationId)
+    .eq('user_id', session.user.id);
 
   if (error) throw error;
 }

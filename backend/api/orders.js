@@ -5,6 +5,7 @@
  */
 import { supabase } from '../supabaseClient.js';
 import { getSession } from './auth.js';
+import { migrationHint } from './helpers.js';
 
 /** Metode bayar yang dikenali sistem (harus sama dengan 07_payment_schema.sql). */
 export const PAYMENT_METHODS = ['tunai', 'qris', 'transfer'];
@@ -83,4 +84,14 @@ export async function submitReview({ orderId, storeId, rating, komentar = null }
 
   if (error) throw error;
   return data;
+}
+
+/**
+ * Membersihkan pesanan online yang melewati batas waktu pembayaran.
+ * Aman dipanggil berulang; mengembalikan jumlah pesanan yang dikedaluwarsakan.
+ */
+export async function expireUnpaidOrders() {
+  const { data, error } = await supabase.rpc('expire_unpaid_orders', { p_limit: 500 });
+  if (error) throw migrationHint(error, 'Batas waktu pembayaran otomatis');
+  return Number(data) || 0;
 }

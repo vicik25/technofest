@@ -4,6 +4,84 @@
  * PIN kasir, produk dan HPP, POS, papan pesanan, dan pesan cepat.
  */
 import { supabase } from '../supabaseClient.js';
+import { migrationHint } from './helpers.js';
+
+export async function fetchOwnerStoreTables(storeId) {
+  const { data, error } = await supabase
+    .from('store_tables')
+    .select('*')
+    .eq('store_id', storeId)
+    .is('venue_id', null)
+    .eq('aktif', true)
+    .order('nomor', { ascending: true });
+
+  if (error) throw error;
+  return data || [];
+}
+
+/**
+ * Menyelaraskan daftar meja toko mandiri (non-foodcourt) di `store_tables`.
+ * Baris lama tidak di-DELETE agar riwayat booking/pesanan tetap utuh.
+ */
+export async function syncStoreTables(storeId, { enabled = false, tableCount = 8 } = {}) {
+  const { data: existing, error: fetchErr } = await supabase
+    .from('store_tables')
+    .select('id, nomor, kapasitas, aktif')
+    .eq('store_id', storeId)
+    .is('venue_id', null)
+    .order('nomor', { ascending: true });
+
+  if (fetchErr) throw fetchErr;
+  const rows = existing || [];
+
+  if (!enabled) {
+    const activeIds = rows.filter((r) => r.aktif).map((r) => r.id);
+    if (activeIds.length > 0) {
+      const { error } = await supabase
+        .from('store_tables')
+        .update({ aktif: false })
+        .in('id', activeIds);
+      if (error) throw error;
+    }
+    return [];
+  }
+
+  const count = Math.max(1, Math.min(40, Number(tableCount) || 8));
+  const byNomor = new Map(rows.map((r) => [r.nomor, r]));
+  const toInsert = [];
+  const toEnableIds = [];
+  const toDisableIds = [];
+
+  for (let n = 1; n <= count; n++) {
+    const row = byNomor.get(n);
+    if (!row) {
+      toInsert.push({ store_id: storeId, venue_id: null, nomor: n, kapasitas: 4, aktif: true });
+    } else if (!row.aktif) {
+      toEnableIds.push(row.id);
+    }
+  }
+
+  for (const row of rows) {
+    if (row.nomor > count && row.aktif) {
+      toDisableIds.push(row.id);
+    }
+  }
+
+  if (toInsert.length > 0) {
+    const { error } = await supabase.from('store_tables').insert(toInsert);
+    if (error) throw error;
+  }
+  if (toEnableIds.length > 0) {
+    const { error } = await supabase.from('store_tables').update({ aktif: true }).in('id', toEnableIds);
+    if (error) throw error;
+  }
+  if (toDisableIds.length > 0) {
+    const { error } = await supabase.from('store_tables').update({ aktif: false }).in('id', toDisableIds);
+    if (error) throw error;
+  }
+
+  return fetchOwnerStoreTables(storeId);
+}
 
 export async function setStorePin(storeId, pin) {
   const { data, error } = await supabase.rpc('set_store_pin', {
@@ -41,52 +119,24 @@ export async function fetchOwnerProducts(storeId) {
 
 export async function saveProductWithCost(storeId, product, hpp) {
   const payload = {
-    store_id: storeId,
-    nama: product.nama.trim(),
-    kategori: product.kategori.trim(),
+    ...product,
+    nama: String(product.nama || '').trim(),
+    kategori: String(product.kategori || '').trim() || 'Menu Utama',
     harga: Number(product.harga),
     stok: Number(product.stok),
     ambang_stok: Number(product.ambang_stok ?? 5),
-    foto_url: product.foto_url,
+    foto_url: String(product.foto_url || '').trim() || 'dish-showcase.svg',
     aktif: product.aktif ?? true,
   };
 
-  let savedProduct;
-  if (product.id) {
-    const { data, error } = await supabase
-      .from('products')
-      .update(payload)
-      .eq('id', product.id)
-      .eq('store_id', storeId)
-      .select()
-      .single();
-    if (error) throw error;
-    savedProduct = data;
-  } else {
-    const { data, error } = await supabase
-      .from('products')
-      .insert(payload)
-      .select()
-      .single();
-    if (error) throw error;
-    savedProduct = data;
-  }
+  const { data, error } = await supabase.rpc('save_product_with_cost', {
+    p_store_id: storeId,
+    p_product: payload,
+    p_hpp: hpp === undefined || hpp === null || hpp === '' ? null : Number(hpp),
+  });
 
-  if (hpp !== undefined && hpp !== null && hpp !== '') {
-    const { error: costErr } = await supabase
-      .from('product_costs')
-      .upsert(
-        {
-          product_id: savedProduct.id,
-          store_id: storeId,
-          hpp: Number(hpp),
-        },
-        { onConflict: 'product_id' }
-      );
-    if (costErr) throw costErr;
-  }
-
-  return savedProduct;
+  if (error) throw migrationHint(error, 'Simpan produk dan HPP', '17_atomic_product_costs.sql');
+  return data;
 }
 
 export async function createPosOrder({

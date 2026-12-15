@@ -1,82 +1,132 @@
 /**
- * apiAdapter.js — Frontend Integration Contract matching backend/api.js
- *
- * INTEGRATION POINT FOR SUPABASE BACKEND:
- * When the `backend` branch (`backend/api.js`, `backend/supabaseClient.js`, and
- * `backend/config.js`) is merged into the repository and `window.FINDINEER_USE_SUPABASE = true`,
- * each exported function in this module routes directly to the matching RPC / table
- * call in `../backend/api.js`.
- *
- * While running frontend-only on `main` (where `backend/` is not yet populated),
- * this adapter executes deterministic local state mutations in `state.db` with the
- * exact same business rules, validations, stock transactions, table collision checks,
- * queue numbering, payment states, HPP profit reports, and role restrictions.
+ * apiAdapter.js — Frontend Integration Contract matching backend/api.js.
+ * Routes to liveBackend.js (Supabase) when FINDINEER_USE_SUPABASE is active,
+ * or executes deterministic local demo mutations in state.db otherwise.
  */
 
-import { getState, persistDb, persistSession, persistCart, persistActiveVenueBooking } from './state.js';
+import { getState, persistDb, persistSession, persistCart, persistFavorites } from '../state.js';
 import {
+  dataUrlToFile,
   isStoreOpenNow,
   isValidGoogleMapsUrl,
   normalizeWaNumber,
   slugify,
   todayDateStr,
-} from './utils.js';
+} from '../utils.js';
 import {
   getLiveMyOrders,
   getLiveNotifications,
   getLivePaymentInfo,
   getLiveProfile,
-  getLiveSharedTables,
   getLiveStoreDetail,
   getLiveStoreOrders,
   getLiveStores,
   getLiveTables,
   getLiveVenues,
+  getLiveOwnerProducts,
+  getLiveReport,
+  getLiveProductAvgVolume,
+  getLiveSimulationTracking,
   isLive,
+  liveAdminSaveVenue,
+  liveAdminToggleReview,
+  liveAdminVerifyStore,
+  liveApplySimulationPriceChanges,
   liveConfirmPayment,
+  liveCreateExpense,
   liveCreateOrder,
+  liveCreatePosOrder,
   liveDemoLogin,
+  liveEnsureReport,
+  liveFetchProductAvgVolume,
+  liveLockPosWithOwnerPassword,
+  liveLoadSimulationTracking,
   liveMarkAllNotificationsRead,
+  liveMarkNotificationRead,
   liveRegisterOrUpdateStore,
   liveRejectPaymentProof,
+  liveRunExpiry,
+  liveSaveProduct,
+  liveSaveSimulationScenario,
+  liveSetSimulationAlertSettings,
   liveSaveStorePaymentSettings,
   liveSendQuickMessage,
+  liveSetStorePin,
   liveSignIn,
   liveSignOut,
   liveSignUpAccount,
   liveSubmitReview,
   liveUpdateOrderStatus,
+  liveUpdateProfileName,
   liveUploadPaymentProof,
+  liveVerifyStorePin,
 } from './liveBackend.js';
 
 export const BACKEND_INTEGRATION_STATUS = {
   mode: typeof window !== 'undefined' && window.FINDINEER_USE_SUPABASE ? 'live-supabase' : 'frontend-demo',
   expectedBackendEntry: '../backend/api.js',
-  mappedModules: [
-    'auth.js (signUpCustomer, signUpOwner, registerOwner, signInWithWa, signOut, getCurrentProfile)',
-    'marketplace.js (fetchVenues, fetchVenueDetail, fetchMarketplaceStores, fetchStoreDetail, getAvailableTables)',
-    'orders.js (createOrder, fetchMyOrders, submitReview)',
-    'payments.js (getStorePaymentInfo, saveStorePaymentSettings, uploadPaymentProof, confirmPayment, rejectPaymentProof)',
-    'owner.js (setStorePin, verifyStorePin, fetchOwnerProducts, saveProductWithCost, createPosOrder, fetchStoreOrders, updateOrderStatus, sendQuickMessage)',
-    'reports.js (getReport, fetchExpenses, createExpense)',
-    'notifications.js (fetchNotifications, markNotificationRead, subscribeStoreOrders, subscribeCustomerOrders)',
-  ],
 };
 
 function makeId(prefix = 'id') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function dataUrlToFile(dataUrl, baseName = 'bukti-bayar') {
-  const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataUrl || '');
-  if (!match) throw new Error('Format bukti bayar tidak dikenali.');
-  const mime = match[1] || 'image/jpeg';
-  const payload = match[3] || '';
-  const raw = match[2] ? atob(payload) : decodeURIComponent(payload);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[mime] || 'jpg';
-  return new File([bytes], `${baseName}.${ext}`, { type: mime });
+const sessionResetHooks = new Set();
+let authActionSeq = 0;
+
+export function registerSessionResetHook(fn) {
+  if (typeof fn === 'function') sessionResetHooks.add(fn);
+}
+
+function runSessionResetHooks() {
+  const state = getState();
+  state.adminSelectedStoreId = null;
+  state.adminTab = 'verification';
+  state.mobileMenuOpen = false;
+  for (const fn of sessionResetHooks) {
+    try {
+      fn();
+    } catch {
+      // Abaikan kegagalan reset draft minor
+    }
+  }
+}
+
+export function storeUsesTables(store) {
+  return Boolean(store && !store.venue_id && store.pakai_nomor_meja);
+}
+
+function favoriteBucketKey() {
+  const profile = getCurrentProfile();
+  return profile?.id ? `u:${profile.id}` : 'guest';
+}
+
+export function getFavoriteStoreIds() {
+  const state = getState();
+  const list = state.favoritesByUser?.[favoriteBucketKey()];
+  return Array.isArray(list) ? list : [];
+}
+
+export function isStoreFavorited(storeId) {
+  return getFavoriteStoreIds().includes(storeId);
+}
+
+export function toggleFavoriteStore(storeId) {
+  if (!storeId) return false;
+  const state = getState();
+  const key = favoriteBucketKey();
+  const current = new Set(Array.isArray(state.favoritesByUser[key]) ? state.favoritesByUser[key] : []);
+  let liked = false;
+  if (current.has(storeId)) {
+    current.delete(storeId);
+    liked = false;
+  } else {
+    current.add(storeId);
+    liked = true;
+  }
+  state.favoritesByUser = { ...state.favoritesByUser, [key]: [...current] };
+  persistFavorites();
+  return liked;
 }
 
 // ============================================================================
@@ -97,10 +147,13 @@ export function getCurrentProfile() {
 }
 
 export async function signInWithWa({ noWa, password }) {
+  const seq = ++authActionSeq;
   const normalized = normalizeWaNumber(noWa);
   if (!password) throw new Error('Kata sandi wajib diisi.');
+  runSessionResetHooks();
   if (isLive()) {
-    return liveSignIn({ noWa: normalized, password });
+    const profile = await liveSignIn({ noWa: normalized, password });
+    return seq === authActionSeq ? profile : getCurrentProfile();
   }
   const state = getState();
   const user = state.db.profiles.find((p) => p.no_wa === normalized);
@@ -113,10 +166,23 @@ export async function signInWithWa({ noWa, password }) {
   return getCurrentProfile();
 }
 
-export async function demoQuickLogin(role) {
-  if (isLive()) return liveDemoLogin(role);
+export async function demoQuickLogin(roleOrOpts) {
+  const seq = ++authActionSeq;
+  const opts = typeof roleOrOpts === 'string' ? { role: roleOrOpts } : (roleOrOpts || {});
+  const { role, noWa } = opts;
+  runSessionResetHooks();
+  if (isLive()) {
+    if (typeof window === 'undefined' || window.FINDINEER_ENABLE_DEMO_TOOLS !== true) {
+      throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
+    }
+    const profile = await liveDemoLogin(role);
+    return seq === authActionSeq ? profile : getCurrentProfile();
+  }
   const state = getState();
-  const target = state.db.profiles.find((p) => p.role === role);
+  const normalizedWa = noWa ? normalizeWaNumber(noWa) : null;
+  const target = normalizedWa
+    ? state.db.profiles.find((p) => p.no_wa === normalizedWa)
+    : state.db.profiles.find((p) => p.role === role);
   if (!target) throw new Error('Akun demo tidak ditemukan.');
   state.session.userId = target.id;
   state.session.posUnlockedStoreId = null;
@@ -159,7 +225,21 @@ export async function signUpAccount({ nama, noWa, password, role = 'customer', c
   return getCurrentProfile();
 }
 
+export async function updateProfileName(nama) {
+  const clean = (nama || '').trim();
+  if (!clean) throw new Error('Nama lengkap tidak boleh kosong.');
+  if (isLive()) return liveUpdateProfileName(clean);
+  const state = getState();
+  const user = state.db.profiles.find((p) => p.id === state.session.userId);
+  if (!user) throw new Error('Sesi pengguna tidak ditemukan.');
+  user.nama = clean;
+  persistDb();
+  return getCurrentProfile();
+}
+
 export async function signOut() {
+  ++authActionSeq;
+  runSessionResetHooks();
   if (isLive()) {
     await liveSignOut();
     return;
@@ -171,7 +251,7 @@ export async function signOut() {
 }
 
 // ============================================================================
-// OWNER SETUP & SETTINGS (Doc 4.2 & 4.12)
+// OWNER SETUP & SETTINGS
 // ============================================================================
 
 export async function registerOrUpdateOwnerStore(input) {
@@ -201,11 +281,13 @@ export async function registerOrUpdateOwnerStore(input) {
   if (!isValidGoogleMapsUrl(mapsUrl)) {
     throw new Error('Link Google Maps wajib menggunakan HTTPS dari domain Google Maps (google.com/maps atau maps.app.goo.gl).');
   }
-  if (!input.logo_url && !input.allowPlaceholderLogo) {
+
+  const existing = state.db.stores.find((s) => s.owner_id === profile.id);
+  const finalLogo = input.logo_url !== undefined ? input.logo_url : existing?.logo_url || '';
+  if (!finalLogo && !input.allowPlaceholderLogo) {
     throw new Error('Logo toko wajib diunggah.');
   }
 
-  const existing = state.db.stores.find((s) => s.owner_id === profile.id);
   const desiredSlug = slugify(input.slug || nama);
   const slugConflict = state.db.stores.some(
     (s) => s.slug === desiredSlug && (!existing || s.id !== existing.id)
@@ -216,6 +298,24 @@ export async function registerOrUpdateOwnerStore(input) {
 
   const modeToko = input.mode_toko === 'private' ? 'private' : 'public';
   const venueId = input.venue_id || null;
+  const pakaiNomorMeja = venueId ? false : Boolean(input.pakai_nomor_meja);
+  const durasiMejaMenit = Math.max(15, Number(input.durasi_meja_menit) || 90);
+
+  const syncDemoTables = (storeId, enabled, tableCount) => {
+    state.db.storeTables = state.db.storeTables.filter((t) => t.store_id !== storeId);
+    if (!enabled) return;
+    const count = Math.max(1, Math.min(40, Number(tableCount) || 8));
+    for (let i = 1; i <= count; i++) {
+      state.db.storeTables.push({
+        id: `${storeId}-tbl-${i}`,
+        venue_id: null,
+        store_id: storeId,
+        nomor: i,
+        kapasitas: 4,
+        aktif: true,
+      });
+    }
+  };
 
   if (!existing) {
     const newStoreId = makeId('store');
@@ -230,7 +330,7 @@ export async function registerOrUpdateOwnerStore(input) {
       alamat,
       area,
       maps_url: mapsUrl,
-      logo_url: input.logo_url || '',
+      logo_url: finalLogo,
       foto_url: input.foto_url || '',
       jam_buka: input.jam_buka || {
         '0': { open: '09:00', close: '21:00', closed: false },
@@ -244,10 +344,10 @@ export async function registerOrUpdateOwnerStore(input) {
       mode_toko: modeToko,
       status_verifikasi: modeToko === 'private' ? 'approved' : 'pending',
       alasan_tolak: null,
-      pakai_nomor_meja: Boolean(input.pakai_nomor_meja),
-      durasi_meja_menit: Number(input.durasi_meja_menit) || 90,
+      pakai_nomor_meja: pakaiNomorMeja,
+      durasi_meja_menit: durasiMejaMenit,
       metode_aktif: input.metode_aktif || { take_away: true, dine_in: true, pre_order: false },
-      metode_bayar_aktif: { tunai: true, qris: false, transfer: false }, // Doc 2: default Tunai
+      metode_bayar_aktif: { tunai: true, qris: false, transfer: false },
       preorder_min_jam: Number(input.preorder_min_jam) || 24,
       rating_avg: 0,
       rating_count: 0,
@@ -255,15 +355,17 @@ export async function registerOrUpdateOwnerStore(input) {
     };
     state.db.stores.push(newStore);
     state.db.storeSecrets[newStoreId] = input.pin || '1234';
+    syncDemoTables(newStoreId, pakaiNomorMeja, input.table_count);
     persistDb();
     return newStore;
   }
 
-  // Update existing store settings
   let nextVerification = existing.status_verifikasi;
   if (modeToko === 'private') {
     nextVerification = 'approved';
   } else if (existing.mode_toko === 'private' && modeToko === 'public') {
+    nextVerification = 'pending';
+  } else if (existing.status_verifikasi === 'rejected' && modeToko === 'public') {
     nextVerification = 'pending';
   }
 
@@ -275,33 +377,19 @@ export async function registerOrUpdateOwnerStore(input) {
     alamat,
     area,
     maps_url: mapsUrl,
-    logo_url: input.logo_url ?? existing.logo_url,
-    foto_url: input.foto_url ?? existing.foto_url,
+    logo_url: input.logo_url !== undefined ? input.logo_url : existing.logo_url,
+    foto_url: input.foto_url !== undefined ? input.foto_url : existing.foto_url,
     venue_id: venueId,
     mode_toko: modeToko,
     status_verifikasi: nextVerification,
-    pakai_nomor_meja: Boolean(input.pakai_nomor_meja),
-    durasi_meja_menit: Math.max(15, Number(input.durasi_meja_menit) || 90),
+    pakai_nomor_meja: pakaiNomorMeja,
+    durasi_meja_menit: durasiMejaMenit,
     metode_aktif: input.metode_aktif || existing.metode_aktif,
     jam_buka: input.jam_buka || existing.jam_buka,
     preorder_min_jam: Math.max(1, Number(input.preorder_min_jam) || 24),
   });
 
-  // Sync standalone store_tables if store is standalone and uses table numbers
-  if (!venueId && existing.pakai_nomor_meja && input.table_count !== undefined) {
-    const count = Math.max(1, Math.min(40, Number(input.table_count) || 1));
-    state.db.storeTables = state.db.storeTables.filter((t) => t.store_id !== existing.id);
-    for (let i = 1; i <= count; i++) {
-      state.db.storeTables.push({
-        id: `${existing.id}-tbl-${i}`,
-        venue_id: null,
-        store_id: existing.id,
-        nomor: i,
-        kapasitas: 4,
-        aktif: true,
-      });
-    }
-  }
+  syncDemoTables(existing.id, !venueId && existing.pakai_nomor_meja, input.table_count);
 
   persistDb();
   return existing;
@@ -353,12 +441,14 @@ export function setStorePin(storeId, pin) {
   if (!/^[0-9]{4,6}$/.test(clean)) {
     throw new Error('PIN Mode Kasir harus 4 hingga 6 digit angka.');
   }
+  if (isLive()) return liveSetStorePin(storeId, clean);
   const state = getState();
   state.db.storeSecrets[storeId] = clean;
   persistDb();
 }
 
 export function verifyStorePin(storeId, pin) {
+  if (isLive()) return liveVerifyStorePin(storeId, pin);
   const state = getState();
   const expected = state.db.storeSecrets[storeId] || '1234';
   if (String(pin || '').trim() !== expected) {
@@ -375,6 +465,7 @@ export function lockPosModeWithOwnerPassword(password) {
   if (!profile || profile.role !== 'owner') {
     throw new Error('Sesi pemilik tidak valid.');
   }
+  if (isLive()) return liveLockPosWithOwnerPassword(password);
   if (profile.password !== password) {
     throw new Error('Kata sandi pemilik salah.');
   }
@@ -384,7 +475,7 @@ export function lockPosModeWithOwnerPassword(password) {
 }
 
 // ============================================================================
-// MARKETPLACE & STOREFRONTS (Customer / Visitor — No Login Required)
+// MARKETPLACE & STOREFRONTS
 // ============================================================================
 
 export function fetchVenues() {
@@ -394,11 +485,10 @@ export function fetchVenues() {
     const venueStores = db.stores.filter(
       (s) => s.venue_id === v.id && s.mode_toko === 'public' && s.status_verifikasi === 'approved'
     );
-    const sharedTables = db.storeTables.filter((t) => t.venue_id === v.id && t.aktif);
     return {
       ...v,
       storeCount: venueStores.length,
-      tableCount: sharedTables.length,
+      tableCount: 0,
     };
   });
 }
@@ -410,7 +500,7 @@ export function fetchVenueDetail(slug) {
     const stores = getLiveStores()
       .filter((s) => s.venue_id === venue.id)
       .sort((a, b) => (b.rating_avg || 0) - (a.rating_avg || 0));
-    return { venue, stores, sharedTables: getLiveSharedTables(venue.id) };
+    return { venue, stores };
   }
   const { db } = getState();
   const venue = db.venues.find((v) => v.slug === slug);
@@ -418,8 +508,7 @@ export function fetchVenueDetail(slug) {
   const stores = db.stores
     .filter((s) => s.venue_id === venue.id && s.mode_toko === 'public' && s.status_verifikasi === 'approved')
     .sort((a, b) => b.rating_avg - a.rating_avg);
-  const sharedTables = db.storeTables.filter((t) => t.venue_id === venue.id && t.aktif);
-  return { venue, stores, sharedTables };
+  return { venue, stores };
 }
 
 export function fetchMarketplaceStores({
@@ -459,9 +548,12 @@ export function fetchMarketplaceStores({
     } else if (sortBy === 'az') {
       list.sort((a, b) => (a.nama || '').localeCompare(b.nama || '', 'id'));
     } else {
-      list.sort(
-        (a, b) => (b.rating_avg || 0) - (a.rating_avg || 0) || (b.rating_count || 0) - (a.rating_count || 0)
-      );
+      list.sort((a, b) => {
+        const aHas = Number(a.rating_count || 0) > 0 ? 1 : 0;
+        const bHas = Number(b.rating_count || 0) > 0 ? 1 : 0;
+        if (bHas !== aHas) return bHas - aHas;
+        return (Number(b.rating_avg || 0) - Number(a.rating_avg || 0)) || (Number(b.rating_count || 0) - Number(a.rating_count || 0));
+      });
     }
 
     const liveTotal = list.length;
@@ -516,7 +608,12 @@ export function fetchMarketplaceStores({
   } else if (sortBy === 'az') {
     enriched.sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
   } else {
-    enriched.sort((a, b) => (b.rating_avg - a.rating_avg) || (b.rating_count - a.rating_count));
+    enriched.sort((a, b) => {
+      const aHas = Number(a.rating_count || 0) > 0 ? 1 : 0;
+      const bHas = Number(b.rating_count || 0) > 0 ? 1 : 0;
+      if (bHas !== aHas) return bHas - aHas;
+      return (Number(b.rating_avg || 0) - Number(a.rating_avg || 0)) || (Number(b.rating_count || 0) - Number(a.rating_count || 0));
+    });
   }
 
   const total = enriched.length;
@@ -526,6 +623,49 @@ export function fetchMarketplaceStores({
   const stores = enriched.slice(start, start + pageSize);
 
   return { stores, total, page: safePage, totalPages };
+}
+
+export function fetchFeaturedProducts(limit = 4) {
+  const { db } = getState();
+  const approvedPublicStores = db.stores
+    .filter((s) => s.mode_toko === 'public' && s.status_verifikasi === 'approved')
+    .map((s) => ({ ...s, isOpenNow: typeof s.isOpenNow === 'boolean' ? s.isOpenNow : isStoreOpenNow(s.jam_buka) }))
+    .sort((a, b) => {
+      const aHas = Number(a.rating_count || 0) > 0 ? 1 : 0;
+      const bHas = Number(b.rating_count || 0) > 0 ? 1 : 0;
+      if (bHas !== aHas) return bHas - aHas;
+      return (Number(b.rating_avg || 0) - Number(a.rating_avg || 0)) || (Number(b.rating_count || 0) - Number(a.rating_count || 0));
+    });
+
+  const productsByStore = new Map();
+  for (const store of approvedPublicStores) {
+    const available = db.products.filter((p) => p.store_id === store.id && p.aktif && Number(p.stok) > 0);
+    if (available.length > 0) {
+      productsByStore.set(
+        store.id,
+        available.map((product) => ({ product, store }))
+      );
+    }
+  }
+
+  // Round-robin across verified public stores so all active stores can appear dynamically as inventory grows
+  const selected = [];
+  let round = 0;
+  while (selected.length < limit) {
+    let addedInRound = false;
+    for (const store of approvedPublicStores) {
+      if (selected.length >= limit) break;
+      const bucket = productsByStore.get(store.id);
+      if (bucket && bucket[round]) {
+        selected.push(bucket[round]);
+        addedInRound = true;
+      }
+    }
+    if (!addedInRound) break;
+    round += 1;
+  }
+
+  return selected;
 }
 
 export function fetchStoreDetail(slug) {
@@ -555,35 +695,28 @@ export function fetchStoreDetail(slug) {
 }
 
 export function getStoreTablesForStore(store) {
+  if (!storeUsesTables(store)) return [];
   if (isLive()) {
-    if (store.venue_id) return getLiveSharedTables(store.venue_id);
-    if (store.pakai_nomor_meja) return getLiveTables(store.id);
-    return [];
+    return getLiveTables(store.id);
   }
   const { db } = getState();
-  if (store.venue_id) {
-    return db.storeTables
-      .filter((t) => t.venue_id === store.venue_id && t.aktif)
-      .sort((a, b) => a.nomor - b.nomor);
-  }
-  if (store.pakai_nomor_meja) {
-    return db.storeTables
-      .filter((t) => t.store_id === store.id && t.aktif)
-      .sort((a, b) => a.nomor - b.nomor);
-  }
-  return [];
+  return db.storeTables
+    .filter((t) => t.store_id === store.id && t.aktif)
+    .sort((a, b) => a.nomor - b.nomor);
 }
 
 export function getAvailableTables(storeId, waktuMulaiIso = null) {
-  if (isLive()) return getLiveTables(storeId);
+  if (isLive()) {
+    const store = getLiveStores().find((s) => s.id === storeId);
+    if (!store || !storeUsesTables(store)) return [];
+    return getLiveTables(storeId);
+  }
   const { db } = getState();
   const store = db.stores.find((s) => s.id === storeId);
-  if (!store) return [];
+  if (!storeUsesTables(store)) return [];
   const tables = getStoreTablesForStore(store);
   const startMs = waktuMulaiIso ? new Date(waktuMulaiIso).getTime() : Date.now();
-  const durationMin = store.venue_id
-    ? (db.venues.find((v) => v.id === store.venue_id)?.durasi_meja_menit || 90)
-    : (store.durasi_meja_menit || 90);
+  const durationMin = store.durasi_meja_menit || 90;
   const endMs = startMs + durationMin * 60000;
 
   return tables.map((t) => {
@@ -597,14 +730,14 @@ export function getAvailableTables(storeId, waktuMulaiIso = null) {
       table_id: t.id,
       nomor: t.nomor,
       kapasitas: t.kapasitas,
-      sumber_meja: store.venue_id ? 'foodcourt' : 'toko',
+      sumber_meja: 'toko',
       tersedia: !conflict,
     };
   });
 }
 
 // ============================================================================
-// CART MANAGEMENT (One Store Per Cart — Preserved for Guest)
+// CART MANAGEMENT
 // ============================================================================
 
 export function addToCart(store, product, qtyDelta = 1) {
@@ -645,6 +778,9 @@ export function addToCart(store, product, qtyDelta = 1) {
       existing.nama = product.nama;
     }
   } else if (qtyDelta > 0) {
+    if (qtyDelta > product.stok) {
+      throw new Error(`Stok ${product.nama} tersisa ${product.stok}.`);
+    }
     state.cart.items.push({
       productId: product.id,
       nama: product.nama,
@@ -661,8 +797,9 @@ export function addToCart(store, product, qtyDelta = 1) {
   return { conflict: false };
 }
 
-export function replaceCartWithStoreItem(store, product) {
+export function replaceCartWithStoreItem(store, product, qty = 1) {
   const state = getState();
+  const safeQty = Math.max(1, Math.min(product.stok || 1, Number(qty) || 1));
   state.cart = {
     storeId: store.id,
     storeName: store.nama,
@@ -673,7 +810,7 @@ export function replaceCartWithStoreItem(store, product) {
         nama: product.nama,
         harga: product.harga,
         foto_url: product.foto_url || '',
-        qty: 1,
+        qty: safeQty,
       },
     ],
   };
@@ -707,7 +844,7 @@ export function clearCart() {
 }
 
 // ============================================================================
-// CHECKOUT, ORDERS, PAYMENTS & REVIEWS (Customer)
+// CHECKOUT, ORDERS, PAYMENTS & REVIEWS
 // ============================================================================
 
 function getNextDailyQueueNumber(storeId) {
@@ -770,14 +907,10 @@ export async function createOrder({
   if (!store.metode_bayar_aktif?.[paymentChannel]) {
     throw new Error('Metode pembayaran tidak aktif di toko ini.');
   }
-  if (!items || items.length === 0) {
-    throw new Error('Keranjang masih kosong.');
-  }
   if (catatan && catatan.length > 200) {
     throw new Error('Catatan maksimal 200 karakter.');
   }
 
-  // Validate stock atomically
   const orderItems = [];
   let total = 0;
   for (const row of items) {
@@ -798,62 +931,36 @@ export async function createOrder({
     total += prod.harga * row.qty;
   }
 
-  // Validate table booking for dine_in when store or foodcourt uses tables
   let finalBookingId = null;
   let tableNomor = null;
-  const usesTables = Boolean(store.venue_id || store.pakai_nomor_meja);
+  const usesTables = storeUsesTables(store);
 
   if (modeLayanan === 'dine_in' && usesTables) {
-    if (bookingId) {
-      const existingBooking = state.db.tableBookings.find(
-        (b) => b.id === bookingId && b.status === 'active'
-      );
-      if (!existingBooking) throw new Error('Booking meja aktif tidak ditemukan.');
-      const tbl = state.db.storeTables.find((t) => t.id === existingBooking.table_id);
-      if (!tbl) throw new Error('Meja tidak valid.');
-      finalBookingId = existingBooking.id;
-      tableNomor = tbl.nomor;
-    } else {
-      if (!tableId) throw new Error('Silakan pilih nomor meja terlebih dahulu.');
-      const avail = getAvailableTables(store.id, waktuAmbil || new Date().toISOString());
-      const chosen = avail.find((t) => t.table_id === tableId);
-      if (!chosen || !chosen.tersedia) {
-        throw new Error('Maaf, meja tersebut baru saja terisi pada jam tersebut. Pilih meja lain.');
-      }
-      const startMs = waktuAmbil ? new Date(waktuAmbil).getTime() : Date.now();
-      const durationMin = store.venue_id
-        ? (state.db.venues.find((v) => v.id === store.venue_id)?.durasi_meja_menit || 90)
-        : (store.durasi_meja_menit || 90);
-      const newBooking = {
-        id: makeId('book'),
-        table_id: tableId,
-        customer_id: profile.id,
-        waktu_mulai: new Date(startMs).toISOString(),
-        waktu_selesai: new Date(startMs + durationMin * 60000).toISOString(),
-        status: 'active',
-      };
-      state.db.tableBookings.push(newBooking);
-      finalBookingId = newBooking.id;
-      tableNomor = chosen.nomor;
-
-      if (store.venue_id) {
-        persistActiveVenueBooking({
-          bookingId: newBooking.id,
-          venueId: store.venue_id,
-          tableId,
-          tableNomor: chosen.nomor,
-          waktuSelesai: newBooking.waktu_selesai,
-        });
-      }
+    if (!tableId) throw new Error('Silakan pilih nomor meja terlebih dahulu.');
+    const avail = getAvailableTables(store.id, waktuAmbil || new Date().toISOString());
+    const chosen = avail.find((t) => t.table_id === tableId);
+    if (!chosen || !chosen.tersedia) {
+      throw new Error('Maaf, meja tersebut baru saja terisi pada jam tersebut. Pilih meja lain.');
     }
+    const startMs = waktuAmbil ? new Date(waktuAmbil).getTime() : Date.now();
+    const durationMin = store.durasi_meja_menit || 90;
+    const newBooking = {
+      id: makeId('book'),
+      table_id: tableId,
+      customer_id: profile.id,
+      waktu_mulai: new Date(startMs).toISOString(),
+      waktu_selesai: new Date(startMs + durationMin * 60000).toISOString(),
+      status: 'active',
+    };
+    state.db.tableBookings.push(newBooking);
+    finalBookingId = newBooking.id;
+    tableNomor = chosen.nomor;
   }
 
-  // Require pickup time for take_away or pre_order
   if ((modeLayanan === 'take_away' || modeLayanan === 'pre_order') && !waktuAmbil) {
     throw new Error('Pilih jam ambil pesanan terlebih dahulu.');
   }
 
-  // Deduct stock
   for (const oi of orderItems) {
     const prod = state.db.products.find((p) => p.id === oi.product_id);
     prod.stok -= oi.qty;
@@ -896,7 +1003,6 @@ export async function createOrder({
   };
 
   state.db.orders.unshift(newOrder);
-  // Notify store owner
   state.db.notifications.unshift({
     id: makeId('ntf'),
     user_id: store.owner_id,
@@ -1000,12 +1106,10 @@ export async function submitReview({ orderId, storeId, rating, komentar = '' }) 
   };
   state.db.reviews.unshift(rev);
 
-  // Recompute store rating average
   const store = state.db.stores.find((s) => s.id === storeId);
   if (store) {
     const visible = state.db.reviews.filter((r) => r.store_id === storeId && !r.disembunyikan);
     const totalStars = visible.reduce((sum, r) => sum + r.rating, 0);
-    // Blend with prior historical review count if seeded > visible
     const baseCount = Math.max(0, (store.rating_count || 0) - Math.max(0, visible.length - 1));
     const baseSum = baseCount * (store.rating_avg || 0);
     const newCount = baseCount + visible.length;
@@ -1018,14 +1122,212 @@ export async function submitReview({ orderId, storeId, rating, komentar = '' }) 
 }
 
 // ============================================================================
-// MERCHANT OPERATIONS: PRODUCTS, ORDERS, PAYMENTS, POS, REPORTS, SIMULATION
+// MERCHANT OPERATIONS
 // ============================================================================
 
 export function fetchOwnerProducts(storeId) {
+  if (isLive()) return getLiveOwnerProducts(storeId);
   const { db } = getState();
   return db.products
     .filter((p) => p.store_id === storeId)
     .sort((a, b) => Number(b.aktif) - Number(a.aktif) || a.nama.localeCompare(b.nama));
+}
+
+function emptySimulationTracking() {
+  return {
+    settings: { alerts_enabled: false, deviation_threshold_pct: 20 },
+    scenarios: [],
+    priceHistory: [],
+    alerts: [],
+  };
+}
+
+export function getSimulationTracking(storeId) {
+  if (isLive()) return getLiveSimulationTracking(storeId);
+  const { db } = getState();
+  if (!db.simulationTracking) db.simulationTracking = {};
+  if (!db.simulationTracking[storeId]) db.simulationTracking[storeId] = emptySimulationTracking();
+  const tracking = db.simulationTracking[storeId];
+  const store = db.stores.find((item) => item.id === storeId);
+  const scenario = tracking.scenarios.find((item) => item.aktif);
+  if (!store || !scenario || !tracking.settings.alerts_enabled) return tracking;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const periodStart = new Date(today);
+  periodStart.setDate(periodStart.getDate() - 7);
+  if (new Date(scenario.created_at).getTime() > periodStart.getTime()) return tracking;
+  const localDateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const alertDate = localDateKey(today);
+  if (tracking.alerts.some((alert) => alert.alert_date === alertDate && alert.scenario_id === scenario.id)) {
+    return tracking;
+  }
+
+  let grossTotal = 0;
+  for (const order of db.orders) {
+    const createdAt = new Date(order.created_at);
+    if (
+      order.store_id !== storeId ||
+      order.status_pesanan !== 'completed' ||
+      order.status_bayar !== 'paid' ||
+      createdAt < periodStart ||
+      createdAt >= today
+    ) continue;
+    for (const item of order.items || []) {
+      grossTotal += (Number(item.harga_snapshot) - Number(item.hpp_snapshot || 0)) * Number(item.qty || 0);
+    }
+  }
+
+  const expected = Number(scenario.baseline.expected_daily_gross_profit);
+  const actual = grossTotal / 7;
+  const threshold = Number(tracking.settings.deviation_threshold_pct) || 20;
+  if (!Number.isFinite(expected) || expected <= 0 || actual >= expected * (1 - threshold / 100)) return tracking;
+
+  const deviation = Math.round(((expected - actual) / expected) * 1000) / 10;
+  const alert = {
+    id: makeId('simulation-alert'),
+    store_id: storeId,
+    scenario_id: scenario.id,
+    scenario_name: scenario.nama,
+    alert_date: alertDate,
+    period_start: localDateKey(periodStart),
+    period_end: localDateKey(new Date(today.getTime() - 86400000)),
+    expected_daily_gross: expected,
+    actual_daily_gross: actual,
+    deviation_pct: deviation,
+    created_at: new Date().toISOString(),
+  };
+  tracking.alerts.unshift(alert);
+  db.notifications.unshift({
+    id: makeId('ntf'),
+    user_id: store.owner_id,
+    order_id: null,
+    judul: 'Hasil usaha di bawah skenario',
+    isi: `Rata-rata laba kotor harian 7 hari terakhir Rp${Math.round(actual).toLocaleString('id-ID')}, sekitar ${deviation}% di bawah target skenario Rp${Math.round(expected).toLocaleString('id-ID')}.`,
+    sudah_dibaca: false,
+    created_at: alert.created_at,
+  });
+  persistDb();
+  return tracking;
+}
+
+export async function prepareSimulationTracking(storeId) {
+  if (isLive()) return liveLoadSimulationTracking(storeId);
+  return getSimulationTracking(storeId);
+}
+
+export async function saveSimulationScenario(storeId, { name, scope, baseline }) {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) throw new Error('Nama skenario acuan wajib diisi.');
+  if (!['single', 'store'].includes(scope)) throw new Error('Cakupan skenario tidak valid.');
+  if (!baseline || !Number.isFinite(Number(baseline.expected_daily_gross_profit)) ||
+      Number(baseline.expected_daily_gross_profit) <= 0) {
+    throw new Error('Laba kotor harian skenario harus lebih dari nol.');
+  }
+  if (isLive()) return liveSaveSimulationScenario(storeId, { name: cleanName, scope, baseline });
+
+  const state = getState();
+  const store = state.db.stores.find((item) => item.id === storeId);
+  if (!store || store.owner_id !== state.session.userId) throw new Error('Toko pemilik tidak ditemukan.');
+  const tracking = getSimulationTracking(storeId);
+  tracking.scenarios.forEach((scenario) => { scenario.aktif = false; });
+  const scenario = {
+    id: makeId('scenario'),
+    store_id: storeId,
+    created_by: state.session.userId,
+    nama: cleanName.slice(0, 100),
+    cakupan: scope,
+    baseline,
+    aktif: true,
+    created_at: new Date().toISOString(),
+  };
+  tracking.scenarios.unshift(scenario);
+  persistDb();
+  return scenario;
+}
+
+export async function setSimulationAlertSettings(storeId, { enabled, thresholdPct }) {
+  const threshold = Number(thresholdPct);
+  if (!Number.isFinite(threshold) || threshold < 5 || threshold > 90) {
+    throw new Error('Ambang peringatan harus antara 5% dan 90%.');
+  }
+  if (isLive()) {
+    return liveSetSimulationAlertSettings(storeId, { enabled: Boolean(enabled), thresholdPct: threshold });
+  }
+
+  const state = getState();
+  const store = state.db.stores.find((item) => item.id === storeId);
+  if (!store || store.owner_id !== state.session.userId) throw new Error('Toko pemilik tidak ditemukan.');
+  const tracking = getSimulationTracking(storeId);
+  if (enabled && !tracking.scenarios.some((scenario) => scenario.aktif)) {
+    throw new Error('Simpan skenario acuan sebelum mengaktifkan peringatan.');
+  }
+  tracking.settings = {
+    alerts_enabled: Boolean(enabled),
+    deviation_threshold_pct: threshold,
+    updated_at: new Date().toISOString(),
+  };
+  persistDb();
+  return tracking.settings;
+}
+
+export async function applySimulationPriceChanges(storeId, changes, scenarioId = null) {
+  if (!Array.isArray(changes) || changes.length < 1 || changes.length > 50) {
+    throw new Error('Pilih antara 1 dan 50 menu untuk diterapkan.');
+  }
+  if (isLive()) return liveApplySimulationPriceChanges(storeId, changes, scenarioId);
+
+  const state = getState();
+  const store = state.db.stores.find((item) => item.id === storeId);
+  if (!store || store.owner_id !== state.session.userId) throw new Error('Toko pemilik tidak ditemukan.');
+  const ids = new Set();
+  const validated = changes.map((change) => {
+    const product = state.db.products.find((item) => item.id === change.productId && item.store_id === storeId && item.aktif);
+    const price = Number(change.newPrice);
+    const hpp = Number(change.newHpp);
+    if (!product || ids.has(change.productId)) throw new Error('Produk simulasi tidak valid atau terduplikasi.');
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(hpp) || hpp < 0) {
+      throw new Error('Harga jual atau HPP simulasi tidak valid.');
+    }
+    ids.add(change.productId);
+    return { product, price, hpp };
+  });
+
+  const tracking = getSimulationTracking(storeId);
+  const activeScenario = tracking.scenarios.find((scenario) => scenario.id === scenarioId);
+  const history = [];
+  for (const { product, price, hpp } of validated) {
+    const oldPrice = Number(product.harga) || 0;
+    const oldHpp = Number(product.hpp) || 0;
+    product.harga = price;
+    product.hpp = hpp;
+    if (oldPrice !== price || oldHpp !== hpp) {
+      const expectedProduct = activeScenario?.baseline?.products?.find((item) => item.product_id === product.id);
+      const volume = expectedProduct ? Number(expectedProduct.volume_per_day) : null;
+      const hasVolume = Number.isFinite(volume) && volume >= 0;
+      const row = {
+        id: makeId('price-history'),
+        store_id: storeId,
+        product_id: product.id,
+        product_name: product.nama,
+        scenario_id: scenarioId,
+        scenario_name: tracking.scenarios.find((scenario) => scenario.id === scenarioId)?.nama || null,
+        changed_by: state.session.userId,
+        old_price: oldPrice,
+        new_price: price,
+        old_hpp: oldHpp,
+        new_hpp: hpp,
+        estimated_daily_gross_before: hasVolume ? (oldPrice - oldHpp) * volume : null,
+        estimated_daily_gross_after: hasVolume ? (price - hpp) * volume : null,
+        estimated_daily_gross_delta: hasVolume ? ((price - hpp) - (oldPrice - oldHpp)) * volume : null,
+        created_at: new Date().toISOString(),
+      };
+      tracking.priceHistory.unshift(row);
+      history.push(row);
+    }
+  }
+  persistDb();
+  return history;
 }
 
 export function saveProductWithCost(storeId, product) {
@@ -1041,6 +1343,19 @@ export function saveProductWithCost(storeId, product) {
   if (!Number.isFinite(harga) || harga <= 0) throw new Error('Harga jual harus lebih dari 0.');
   if (!Number.isFinite(hpp) || hpp < 0) throw new Error('HPP (modal per porsi) wajib diisi.');
   if (!Number.isFinite(stok) || stok < 0) throw new Error('Stok tidak boleh negatif.');
+
+  if (isLive()) {
+    return liveSaveProduct(storeId, {
+      ...product,
+      nama,
+      kategori,
+      harga,
+      hpp,
+      stok,
+      ambang_stok: Math.max(0, ambang),
+      aktif: product.aktif ?? true,
+    });
+  }
 
   if (product.id) {
     const target = state.db.products.find((p) => p.id === product.id && p.store_id === storeId);
@@ -1082,7 +1397,6 @@ export function fetchStoreOrders(storeId) {
   return db.orders
     .filter((o) => o.store_id === storeId)
     .sort((a, b) => {
-      // Sort by pickup time if present, else created_at
       const tA = a.waktu_ambil ? new Date(a.waktu_ambil).getTime() : new Date(a.created_at).getTime();
       const tB = b.waktu_ambil ? new Date(b.waktu_ambil).getTime() : new Date(b.created_at).getTime();
       return tA - tB;
@@ -1163,14 +1477,16 @@ export async function updateOrderStatus(orderId, nextStatus, alasanTolak = null)
     throw new Error(`Transisi status dari "${order.status_pesanan}" ke "${nextStatus}" tidak diizinkan.`);
   }
 
-  // Enforce Doc 4.11 & 09_order_status_rules.sql:
-  // QRIS / Transfer cannot enter 'preparing' before payment is 'paid'
   if (
     nextStatus === 'preparing' &&
     ['qris', 'transfer'].includes(order.payment?.metode) &&
     order.status_bayar !== 'paid'
   ) {
     throw new Error('Pesanan QRIS / Transfer hanya bisa Diproses setelah pembayaran dikonfirmasi Lunas.');
+  }
+
+  if (nextStatus === 'completed' && order.status_bayar !== 'paid') {
+    throw new Error('Pesanan belum lunas. Konfirmasi pembayaran dulu sebelum menyelesaikan.');
   }
 
   if (nextStatus === 'rejected') {
@@ -1180,7 +1496,6 @@ export async function updateOrderStatus(orderId, nextStatus, alasanTolak = null)
   }
 
   if (nextStatus === 'rejected' || nextStatus === 'cancelled') {
-    // Restore stock & release table booking if no other active orders use that booking
     for (const item of order.items) {
       const prod = state.db.products.find((p) => p.id === item.product_id);
       if (prod) prod.stok += item.qty;
@@ -1272,6 +1587,17 @@ export function createPosOrder({
   tableNomor = null,
   namaPelanggan = 'Pelanggan Kasir',
 }) {
+  if (isLive()) {
+    return liveCreatePosOrder({
+      storeId,
+      items,
+      modeLayanan,
+      metodeBayar,
+      uangDiterima,
+      tableNomor,
+      namaPelanggan,
+    });
+  }
   const state = getState();
   const store = state.db.stores.find((s) => s.id === storeId);
   if (!store) throw new Error('Toko tidak ditemukan.');
@@ -1350,10 +1676,13 @@ export function createPosOrder({
 }
 
 // ============================================================================
-// REPORTS & BUSINESS SIMULATION (Doc 4.9, 4.13, 4.14)
+// REPORTS & BUSINESS SIMULATION
 // ============================================================================
 
 export function getStoreReport(storeId, { period = '7d', source = 'all', customStart = null, customEnd = null } = {}) {
+  if (isLive()) {
+    return getLiveReport(storeId, { period, source, customStart, customEnd });
+  }
   const { db } = getState();
   const now = new Date();
   let start = new Date();
@@ -1368,12 +1697,10 @@ export function getStoreReport(storeId, { period = '7d', source = 'all', customS
     start = new Date(`${customStart}T00:00:00`);
     end = new Date(`${customEnd}T23:59:59`);
   } else {
-    // 7d default
     start.setDate(now.getDate() - 6);
     start.setHours(0, 0, 0, 0);
   }
 
-  // Strictly count ONLY completed + paid orders (Doc 4.13 & 5.3)
   const qualifying = db.orders.filter((o) => {
     if (o.store_id !== storeId) return false;
     if (o.status_pesanan !== 'completed' || o.status_bayar !== 'paid') return false;
@@ -1385,10 +1712,9 @@ export function getStoreReport(storeId, { period = '7d', source = 'all', customS
   let omzet = 0;
   let hpp = 0;
   const productAgg = new Map();
-  const hourlyBuckets = Array.from({ length: 13 }, (_, idx) => ({ hour: idx + 9, count: 0 })); // 09..21
+  const hourlyBuckets = Array.from({ length: 13 }, (_, idx) => ({ hour: idx + 9, count: 0 }));
   const dailyMap = new Map();
 
-  // Seed 7 days labels when 7d or today
   const daysSpan = period === 'today' ? 1 : period === '30d' ? 30 : 7;
   for (let i = Math.min(daysSpan - 1, 13); i >= 0; i--) {
     const d = new Date(end);
@@ -1435,8 +1761,10 @@ export function getStoreReport(storeId, { period = '7d', source = 'all', customS
   }
 
   const storeExpenses = db.expenses.filter((e) => e.store_id === storeId);
-  const totalMonthlyExpenses = storeExpenses.reduce((s, e) => s + Number(e.nominal || 0), 0);
-  // Prorate monthly operational expenses to report span
+  const currentMonth = todayDateStr().slice(0, 7);
+  const totalMonthlyExpenses = storeExpenses
+    .filter((e) => String(e.tanggal || '').slice(0, 7) === currentMonth)
+    .reduce((s, e) => s + Number(e.nominal || 0), 0);
   const daysInView = Math.max(1, Math.ceil((end - start) / (1000 * 3600 * 24)));
   const biayaOps = Math.round((totalMonthlyExpenses / 30) * Math.min(30, daysInView));
   const labaKotor = omzet - hpp;
@@ -1449,6 +1777,7 @@ export function getStoreReport(storeId, { period = '7d', source = 'all', customS
     }))
     .sort((a, b) => b.qty - a.qty)
     .slice(0, 6);
+  const dailySeriesAll = Array.from(dailyMap.values());
 
   return {
     omzet,
@@ -1458,7 +1787,8 @@ export function getStoreReport(storeId, { period = '7d', source = 'all', customS
     totalMonthlyExpenses,
     estLabaBersih,
     transaksi: qualifying.length,
-    dailySeries: Array.from(dailyMap.values()).slice(-7),
+    dailySeries: dailySeriesAll.slice(-7),
+    dailySeriesAll,
     hourlyBuckets,
     topProducts,
     expenses: storeExpenses,
@@ -1470,6 +1800,7 @@ export function createExpense(storeId, { nama, nominal, tanggal }) {
   const num = Number(nominal);
   if (!clean) throw new Error('Nama biaya wajib diisi.');
   if (!Number.isFinite(num) || num <= 0) throw new Error('Nominal biaya harus lebih dari 0.');
+  if (isLive()) return liveCreateExpense(storeId, { nama: clean, nominal: num, tanggal });
   const state = getState();
   const exp = {
     id: makeId('exp'),
@@ -1483,7 +1814,15 @@ export function createExpense(storeId, { nama, nominal, tanggal }) {
   return exp;
 }
 
+export async function prepareProductAvgVolume(storeId, productId) {
+  if (isLive()) {
+    return liveFetchProductAvgVolume(storeId, productId);
+  }
+  return getProduct30DayAvgVolume(storeId, productId).value;
+}
+
 export function getProduct30DayAvgVolume(storeId, productId) {
+  if (isLive()) return getLiveProductAvgVolume(storeId, productId);
   const { db } = getState();
   const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
   let qtyTotal = 0;
@@ -1499,12 +1838,10 @@ export function getProduct30DayAvgVolume(storeId, productId) {
       }
     }
   }
-  // Demo fallback: if product is the flagship Ayam Geprek Original and seeded 7d has ~115 portions,
-  // give realistic daily avg (or 50 if matching doc 4.14 benchmark)
-  if (productId === '30000000-0000-4000-8000-000000000001') {
-    return Math.max(50, Math.round(qtyTotal / 3));
+  if (qtyTotal > 0) {
+    return { value: qtyTotal / 30, source: 'demo-orders' };
   }
-  return Math.max(10, Math.round(qtyTotal / 7));
+  return { value: 15, source: 'default-estimate' };
 }
 
 // ============================================================================
@@ -1521,6 +1858,21 @@ export function fetchNotifications() {
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 }
 
+export async function markNotificationRead(notificationId) {
+  if (!notificationId) throw new Error('Notifikasi tidak valid.');
+  if (isLive()) return liveMarkNotificationRead(notificationId);
+  const state = getState();
+  const profile = getCurrentProfile();
+  if (!profile) throw new Error('Silakan masuk terlebih dahulu.');
+  const target = state.db.notifications.find(
+    (notification) => notification.id === notificationId && notification.user_id === profile.id
+  );
+  if (target) {
+    target.sudah_dibaca = true;
+    persistDb();
+  }
+}
+
 export async function markAllNotificationsRead() {
   if (isLive()) return liveMarkAllNotificationsRead();
   const state = getState();
@@ -1533,10 +1885,11 @@ export async function markAllNotificationsRead() {
 }
 
 // ============================================================================
-// ADMIN OPERATIONS (Doc 4.16)
+// ADMIN OPERATIONS
 // ============================================================================
 
 export function adminVerifyStore(storeId, decision, alasan = '') {
+  if (isLive()) return liveAdminVerifyStore(storeId, decision, alasan);
   const state = getState();
   const store = state.db.stores.find((s) => s.id === storeId);
   if (!store) throw new Error('Toko tidak ditemukan.');
@@ -1555,6 +1908,7 @@ export function adminVerifyStore(storeId, decision, alasan = '') {
 }
 
 export function adminToggleReviewVisibility(reviewId) {
+  if (isLive()) return liveAdminToggleReview(reviewId);
   const state = getState();
   const rev = state.db.reviews.find((r) => r.id === reviewId);
   if (!rev) throw new Error('Ulasan tidak ditemukan.');
@@ -1564,12 +1918,12 @@ export function adminToggleReviewVisibility(reviewId) {
 }
 
 export function adminSaveVenue(venueInput) {
+  if (isLive()) return liveAdminSaveVenue(venueInput);
   const state = getState();
   const nama = (venueInput.nama || '').trim();
   const alamat = (venueInput.alamat || '').trim();
   const area = (venueInput.area || '').trim();
   const mapsUrl = (venueInput.maps_url || '').trim();
-  const tableCount = Math.max(1, Math.min(40, Number(venueInput.tableCount) || 6));
 
   if (!nama || !alamat || !area) throw new Error('Nama, alamat, dan area foodcourt wajib diisi.');
   if (!isValidGoogleMapsUrl(mapsUrl)) {
@@ -1606,19 +1960,16 @@ export function adminSaveVenue(venueInput) {
     state.db.venues.push(venue);
   }
 
-  // Rebuild shared tables cleanly
-  state.db.storeTables = state.db.storeTables.filter((t) => t.venue_id !== venue.id);
-  for (let i = 1; i <= tableCount; i++) {
-    state.db.storeTables.push({
-      id: `${venue.id}-tbl-${i}`,
-      venue_id: venue.id,
-      store_id: null,
-      nomor: i,
-      kapasitas: 4,
-      aktif: true,
-    });
-  }
-
   persistDb();
   return venue;
+}
+
+export async function prepareStoreReport(storeId, options = {}) {
+  if (isLive()) return liveEnsureReport(storeId, options);
+  return getStoreReport(storeId, options);
+}
+
+export async function sweepExpiredPayments() {
+  if (isLive()) return liveRunExpiry();
+  return 0;
 }
