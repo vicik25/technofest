@@ -10,12 +10,14 @@ import {
   fetchOwnerProducts,
   fetchStoreOrders,
   getCurrentProfile,
+  getStoreReport,
   getStorePaymentInfo,
   getStoreTablesForStore,
   storeUsesTables,
 } from '../services/apiAdapter.js';
 import { isLive } from '../services/liveBackend.js';
 import { renderEmptyState } from '../components/feedback.js';
+import { renderDailyBepProgress } from '../components/charts.js';
 import { renderPublicShell, renderThemeToggleBtn } from '../components/shell.js';
 import {
   PAYMENT_METHOD_LABELS,
@@ -104,6 +106,7 @@ export function renderPosPage() {
   }
 
   const paymentInfo = getStorePaymentInfo(store.id) || {};
+  const todayReport = getStoreReport(store.id, { period: 'today' });
   const usesTables = storeUsesTables(store);
   const tables = usesTables ? getStoreTablesForStore(store) : [];
   const cashReceived = posCart.uangDiterima !== '' && posCart.uangDiterima !== null ? Number(posCart.uangDiterima) : null;
@@ -188,6 +191,10 @@ export function renderPosPage() {
           </button>
         </div>
       </header>
+
+      <div class="container page-section" style="padding-bottom:0;">
+        ${renderDailyBepProgress(todayReport.labaKotor, todayReport.totalMonthlyExpenses)}
+      </div>
 
       ${
         state.posTab === 'queue' && isPublic

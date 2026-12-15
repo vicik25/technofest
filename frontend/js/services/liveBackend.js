@@ -41,6 +41,7 @@ const live = {
   expensesByStore: new Map(),
   reportsByKey: new Map(),
   productAvgVolByKey: new Map(),
+  simulationTrackingByStore: new Map(),
   adminStores: [],
   adminProfiles: [],
   adminReviews: [],
@@ -254,7 +255,7 @@ export async function bootstrapLive() {
     }, 500);
     return true;
   } catch (err) {
-    console.warn('[live] Memakai mode lokal:', err);
+    console.warn('[live] gagal menyiapkan koneksi Supabase:', err);
     live.enabled = false;
     live.ready = true;
     live.error = err;
@@ -441,6 +442,7 @@ export async function liveRegisterOrUpdateStore(input) {
     });
   }
 
+  let tableSyncError = null;
   try {
     const syncedTables = await live.api.syncStoreTables(store.id, {
       enabled: Boolean(!store.venue_id && store.pakai_nomor_meja),
@@ -449,6 +451,7 @@ export async function liveRegisterOrUpdateStore(input) {
     live.tablesByStore.set(store.id, (syncedTables || []).map(mapTable));
   } catch (err) {
     console.warn('[live] gagal menyelaraskan meja toko', store.id, err);
+    tableSyncError = err;
   }
 
   live.profile = { ...live.profile, store };
@@ -471,6 +474,11 @@ export async function liveRegisterOrUpdateStore(input) {
   }
   hydrateLocalDb();
   notifyState();
+
+  if (tableSyncError) {
+    const detail = tableSyncError instanceof Error ? tableSyncError.message : String(tableSyncError);
+    throw new Error(`Toko berhasil disimpan, tetapi sinkronisasi meja gagal: ${detail}`);
+  }
 
   return store;
 }
@@ -639,6 +647,7 @@ function emptyReport() {
     estLabaBersih: 0,
     transaksi: 0,
     dailySeries: [],
+    dailySeriesAll: [],
     hourlyBuckets: Array.from({ length: 13 }, (_, idx) => ({ hour: idx + 9, count: 0 })),
     topProducts: [],
     expenses: [],
@@ -695,6 +704,7 @@ function mapReport(raw, expenses) {
     estLabaBersih: Number(summary.estimasi_laba_bersih) || 0,
     transaksi: Number(summary.jumlah_transaksi) || 0,
     dailySeries,
+    dailySeriesAll: dailySeries,
     hourlyBuckets,
     topProducts,
     expenses: expenses || [],
@@ -1132,12 +1142,14 @@ export async function liveSaveStorePaymentSettings(storeId, input) {
 }
 
 export async function liveMarkNotificationRead(notificationId) {
-  if (!live.profile || !notificationId) return;
+  if (!live.profile) throw new Error('Silakan masuk terlebih dahulu.');
+  if (!notificationId) throw new Error('Notifikasi tidak valid.');
   await live.api.markNotificationRead(notificationId);
   live.notifications = live.notifications.map((n) =>
-    n.id === notificationId ? { ...n, sudah_dibaca: true } : n
+    n.id === notificationId && n.user_id === live.profile.id ? { ...n, sudah_dibaca: true } : n
   );
   hydrateLocalDb();
+  notifyState();
 }
 
 export async function liveMarkAllNotificationsRead() {
@@ -1155,6 +1167,7 @@ export async function liveMarkAllNotificationsRead() {
     n.user_id === live.profile.id ? { ...n, sudah_dibaca: true } : n
   );
   hydrateLocalDb();
+  notifyState();
 }
 
 export function getLiveOwnerProducts(storeId) {
@@ -1169,13 +1182,63 @@ export function getLiveReport(storeId, options = {}) {
   return live.reportsByKey.get(reportCacheKey(storeId, options)) || emptyReport();
 }
 
+function emptySimulationTracking() {
+  return {
+    settings: { alerts_enabled: false, deviation_threshold_pct: 20 },
+    scenarios: [],
+    priceHistory: [],
+    alerts: [],
+  };
+}
+
+export function getLiveSimulationTracking(storeId) {
+  return live.simulationTrackingByStore.get(storeId) || emptySimulationTracking();
+}
+
+export async function liveLoadSimulationTracking(storeId) {
+  const [settingsRes, scenariosRes, pricesRes, alertsRes] = await Promise.all([
+    live.supabase.from('simulation_alert_settings').select('*').eq('store_id', storeId).maybeSingle(),
+    live.supabase.from('simulation_scenarios').select('*').eq('store_id', storeId).order('created_at', { ascending: false }).limit(20),
+    live.supabase.from('simulation_price_history')
+      .select('*, products(nama), simulation_scenarios(nama)')
+      .eq('store_id', storeId).order('created_at', { ascending: false }).limit(100),
+    live.supabase.from('simulation_alert_events')
+      .select('*, simulation_scenarios(nama)')
+      .eq('store_id', storeId).order('created_at', { ascending: false }).limit(30),
+  ]);
+  for (const result of [settingsRes, scenariosRes, pricesRes, alertsRes]) {
+    if (result.error) throw result.error;
+  }
+
+  const tracking = {
+    settings: settingsRes.data || emptySimulationTracking().settings,
+    scenarios: scenariosRes.data || [],
+    priceHistory: (pricesRes.data || []).map((row) => ({
+      ...row,
+      product_name: row.product_name || row.products?.nama || 'Menu dihapus',
+      scenario_name: row.simulation_scenarios?.nama || null,
+    })),
+    alerts: (alertsRes.data || []).map((row) => ({
+      ...row,
+      scenario_name: row.simulation_scenarios?.nama || null,
+    })),
+  };
+  live.simulationTrackingByStore.set(storeId, tracking);
+  return tracking;
+}
+
 export async function liveFetchProductAvgVolume(storeId, productId) {
   if (!live.enabled || !live.api?.getProductAvgVolume) return null;
   const key = `${storeId}:${productId}`;
   try {
     const avg = await live.api.getProductAvgVolume(storeId, productId);
-    live.productAvgVolByKey.set(key, { value: Number(avg) || 1, source: 'rpc' });
-    return Number(avg) || 1;
+    const value = Number(avg);
+    const average = Number.isFinite(value) && value > 0 ? value : 0;
+    live.productAvgVolByKey.set(key, {
+      value: average,
+      source: average > 0 ? 'rpc' : 'no-sales',
+    });
+    return average;
   } catch (err) {
     console.warn('[live] gagal mengambil rata-rata volume 30 hari via RPC', err);
     return null;
@@ -1197,7 +1260,8 @@ export function getLiveProductAvgVolume(storeId, productId) {
       if (item.product_id === productId) qty += Number(item.qty) || 0;
     }
   }
-  return { value: Math.max(1, Math.round(qty / 30)), source: qty > 0 ? 'orders-cache' : 'default' };
+  if (qty > 0) return { value: qty / 30, source: 'orders-cache' };
+  return { value: 15, source: 'default-estimate' };
 }
 
 export function getLiveAdminStores() {
@@ -1220,6 +1284,46 @@ export async function liveEnsureReport(storeId, options = {}) {
   const report = await loadReport(storeId, options, true);
   hydrateLocalDb();
   return report;
+}
+
+export async function liveSaveSimulationScenario(storeId, { name, scope, baseline }) {
+  const { data, error } = await live.supabase.rpc('save_simulation_scenario', {
+    p_store_id: storeId,
+    p_nama: name,
+    p_cakupan: scope,
+    p_baseline: baseline,
+  });
+  if (error) throw error;
+  await liveLoadSimulationTracking(storeId);
+  return data;
+}
+
+export async function liveSetSimulationAlertSettings(storeId, { enabled, thresholdPct }) {
+  const { data, error } = await live.supabase.rpc('set_simulation_alert_settings', {
+    p_store_id: storeId,
+    p_enabled: Boolean(enabled),
+    p_threshold_pct: Number(thresholdPct),
+  });
+  if (error) throw error;
+  await liveLoadSimulationTracking(storeId);
+  return data;
+}
+
+export async function liveApplySimulationPriceChanges(storeId, changes, scenarioId = null) {
+  const { data, error } = await live.supabase.rpc('apply_simulation_price_changes', {
+    p_store_id: storeId,
+    p_changes: changes.map((change) => ({
+      product_id: change.productId,
+      new_price: change.newPrice,
+      new_hpp: change.newHpp,
+    })),
+    p_scenario_id: scenarioId,
+  });
+  if (error) throw error;
+  await Promise.all([loadOwnerProducts(storeId), liveLoadSimulationTracking(storeId)]);
+  hydrateLocalDb();
+  notifyState();
+  return data;
 }
 
 export async function liveSetStorePin(storeId, pin) {

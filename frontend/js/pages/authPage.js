@@ -34,7 +34,7 @@ export function renderAuthPage({ mode = 'login', defaultRole = 'customer', redir
             </p>
           </div>
 
-          <div class="stack-sm" style="border-top:1.5px solid rgba(255,243,223,0.3);padding-top:18px;">
+          <div class="stack-sm" data-demo-only style="border-top:1.5px solid rgba(255,243,223,0.3);padding-top:18px;">
             <strong style="font-size:0.86rem;color:var(--butter);">Coba Cepat Akun Demo:</strong>
             <div class="row-wrap">
               <button type="button" class="btn btn-sm btn-yellow" data-action="demo-login" data-role="customer">Masuk Pelanggan (Rina)</button>

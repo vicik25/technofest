@@ -109,7 +109,7 @@ export function renderPublicShell(activeRoute, contentHtml) {
             </div>
           </div>
 
-          <div class="stack-sm" style="gap:6px;">
+          <div class="stack-sm" data-demo-only style="gap:6px;">
             <strong style="font-size:0.88rem;color:var(--butter);">UMKM &amp; Demo</strong>
             <div class="footer-links">
               <a href="#/register?role=owner">Daftarkan Toko</a>

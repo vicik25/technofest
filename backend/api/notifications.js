@@ -57,10 +57,14 @@ export async function fetchNotifications() {
 }
 
 export async function markNotificationRead(notificationId) {
+  const session = await getSession();
+  if (!session?.user) throw new Error('Silakan masuk terlebih dahulu.');
+
   const { error } = await supabase
     .from('notifications')
     .update({ sudah_dibaca: true })
-    .eq('id', notificationId);
+    .eq('id', notificationId)
+    .eq('user_id', session.user.id);
 
   if (error) throw error;
 }

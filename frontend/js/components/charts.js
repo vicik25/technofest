@@ -4,6 +4,34 @@
 
 import { escapeHtml, formatRupiah, formatShortRupiah } from '../utils.js';
 
+export function renderDailyBepProgress(todayGrossProfit, monthlyFixedCosts) {
+  const target = Math.max(0, Number(monthlyFixedCosts) || 0) / 30;
+  if (target <= 0) {
+    return `
+      <section class="paper-panel stack-sm">
+        <strong>Progres titik impas hari ini</strong>
+        <p class="text-muted" style="font-size:0.84rem;">Isi biaya operasional bulan ini agar target BEP harian toko dapat dihitung.</p>
+      </section>
+    `;
+  }
+
+  const grossProfit = Number(todayGrossProfit) || 0;
+  const progress = Math.max(0, Math.min(100, (grossProfit / target) * 100));
+  const reached = grossProfit >= target;
+  return `
+    <section class="paper-panel stack-sm">
+      <div class="row-between">
+        <strong>Progres titik impas hari ini</strong>
+        <span class="badge ${reached ? 'badge-ok' : 'badge-warn'}">${Math.round(progress)}%</span>
+      </div>
+      <div role="progressbar" aria-label="Progres laba kotor menuju BEP harian" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}" style="height:14px;overflow:hidden;border:1.5px solid var(--border-ink);border-radius:999px;background:var(--sand);">
+        <div style="width:${progress}%;height:100%;background:${reached ? 'var(--ok-ink)' : 'var(--tomato)'};transition:width 0.2s ease;"></div>
+      </div>
+      <span class="text-muted" style="font-size:0.84rem;">Laba kotor hari ini ${formatRupiah(grossProfit)} dari ${formatRupiah(target)} target BEP harian.</span>
+    </section>
+  `;
+}
+
 export function renderOnlineVsPosChart(series, { stacked = false } = {}) {
   if (!series || series.length === 0) {
     return `<p class="text-muted" style="font-size:0.875rem;">Belum ada transaksi selesai dan lunas pada periode ini.</p>`;

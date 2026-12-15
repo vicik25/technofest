@@ -26,10 +26,12 @@ import {
   getLiveOwnerProducts,
   getLiveReport,
   getLiveProductAvgVolume,
+  getLiveSimulationTracking,
   isLive,
   liveAdminSaveVenue,
   liveAdminToggleReview,
   liveAdminVerifyStore,
+  liveApplySimulationPriceChanges,
   liveConfirmPayment,
   liveCreateExpense,
   liveCreateOrder,
@@ -38,12 +40,15 @@ import {
   liveEnsureReport,
   liveFetchProductAvgVolume,
   liveLockPosWithOwnerPassword,
+  liveLoadSimulationTracking,
   liveMarkAllNotificationsRead,
   liveMarkNotificationRead,
   liveRegisterOrUpdateStore,
   liveRejectPaymentProof,
   liveRunExpiry,
   liveSaveProduct,
+  liveSaveSimulationScenario,
+  liveSetSimulationAlertSettings,
   liveSaveStorePaymentSettings,
   liveSendQuickMessage,
   liveSetStorePin,
@@ -165,6 +170,9 @@ export async function demoQuickLogin(role) {
   const seq = ++authActionSeq;
   runSessionResetHooks();
   if (isLive()) {
+    if (typeof window === 'undefined' || window.FINDINEER_ENABLE_DEMO_TOOLS !== true) {
+      throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
+    }
     const profile = await liveDemoLogin(role);
     return seq === authActionSeq ? profile : getCurrentProfile();
   }
@@ -1120,6 +1128,203 @@ export function fetchOwnerProducts(storeId) {
     .sort((a, b) => Number(b.aktif) - Number(a.aktif) || a.nama.localeCompare(b.nama));
 }
 
+function emptySimulationTracking() {
+  return {
+    settings: { alerts_enabled: false, deviation_threshold_pct: 20 },
+    scenarios: [],
+    priceHistory: [],
+    alerts: [],
+  };
+}
+
+export function getSimulationTracking(storeId) {
+  if (isLive()) return getLiveSimulationTracking(storeId);
+  const { db } = getState();
+  if (!db.simulationTracking) db.simulationTracking = {};
+  if (!db.simulationTracking[storeId]) db.simulationTracking[storeId] = emptySimulationTracking();
+  const tracking = db.simulationTracking[storeId];
+  const store = db.stores.find((item) => item.id === storeId);
+  const scenario = tracking.scenarios.find((item) => item.aktif);
+  if (!store || !scenario || !tracking.settings.alerts_enabled) return tracking;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const periodStart = new Date(today);
+  periodStart.setDate(periodStart.getDate() - 7);
+  if (new Date(scenario.created_at).getTime() > periodStart.getTime()) return tracking;
+  const localDateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const alertDate = localDateKey(today);
+  if (tracking.alerts.some((alert) => alert.alert_date === alertDate && alert.scenario_id === scenario.id)) {
+    return tracking;
+  }
+
+  let grossTotal = 0;
+  for (const order of db.orders) {
+    const createdAt = new Date(order.created_at);
+    if (
+      order.store_id !== storeId ||
+      order.status_pesanan !== 'completed' ||
+      order.status_bayar !== 'paid' ||
+      createdAt < periodStart ||
+      createdAt >= today
+    ) continue;
+    for (const item of order.items || []) {
+      grossTotal += (Number(item.harga_snapshot) - Number(item.hpp_snapshot || 0)) * Number(item.qty || 0);
+    }
+  }
+
+  const expected = Number(scenario.baseline.expected_daily_gross_profit);
+  const actual = grossTotal / 7;
+  const threshold = Number(tracking.settings.deviation_threshold_pct) || 20;
+  if (!Number.isFinite(expected) || expected <= 0 || actual >= expected * (1 - threshold / 100)) return tracking;
+
+  const deviation = Math.round(((expected - actual) / expected) * 1000) / 10;
+  const alert = {
+    id: makeId('simulation-alert'),
+    store_id: storeId,
+    scenario_id: scenario.id,
+    scenario_name: scenario.nama,
+    alert_date: alertDate,
+    period_start: localDateKey(periodStart),
+    period_end: localDateKey(new Date(today.getTime() - 86400000)),
+    expected_daily_gross: expected,
+    actual_daily_gross: actual,
+    deviation_pct: deviation,
+    created_at: new Date().toISOString(),
+  };
+  tracking.alerts.unshift(alert);
+  db.notifications.unshift({
+    id: makeId('ntf'),
+    user_id: store.owner_id,
+    order_id: null,
+    judul: 'Hasil usaha di bawah skenario',
+    isi: `Rata-rata laba kotor harian 7 hari terakhir Rp${Math.round(actual).toLocaleString('id-ID')}, sekitar ${deviation}% di bawah target skenario Rp${Math.round(expected).toLocaleString('id-ID')}.`,
+    sudah_dibaca: false,
+    created_at: alert.created_at,
+  });
+  persistDb();
+  return tracking;
+}
+
+export async function prepareSimulationTracking(storeId) {
+  if (isLive()) return liveLoadSimulationTracking(storeId);
+  return getSimulationTracking(storeId);
+}
+
+export async function saveSimulationScenario(storeId, { name, scope, baseline }) {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) throw new Error('Nama skenario acuan wajib diisi.');
+  if (!['single', 'store'].includes(scope)) throw new Error('Cakupan skenario tidak valid.');
+  if (!baseline || !Number.isFinite(Number(baseline.expected_daily_gross_profit)) ||
+      Number(baseline.expected_daily_gross_profit) <= 0) {
+    throw new Error('Laba kotor harian skenario harus lebih dari nol.');
+  }
+  if (isLive()) return liveSaveSimulationScenario(storeId, { name: cleanName, scope, baseline });
+
+  const state = getState();
+  const store = state.db.stores.find((item) => item.id === storeId);
+  if (!store || store.owner_id !== state.session.userId) throw new Error('Toko pemilik tidak ditemukan.');
+  const tracking = getSimulationTracking(storeId);
+  tracking.scenarios.forEach((scenario) => { scenario.aktif = false; });
+  const scenario = {
+    id: makeId('scenario'),
+    store_id: storeId,
+    created_by: state.session.userId,
+    nama: cleanName.slice(0, 100),
+    cakupan: scope,
+    baseline,
+    aktif: true,
+    created_at: new Date().toISOString(),
+  };
+  tracking.scenarios.unshift(scenario);
+  persistDb();
+  return scenario;
+}
+
+export async function setSimulationAlertSettings(storeId, { enabled, thresholdPct }) {
+  const threshold = Number(thresholdPct);
+  if (!Number.isFinite(threshold) || threshold < 5 || threshold > 90) {
+    throw new Error('Ambang peringatan harus antara 5% dan 90%.');
+  }
+  if (isLive()) {
+    return liveSetSimulationAlertSettings(storeId, { enabled: Boolean(enabled), thresholdPct: threshold });
+  }
+
+  const state = getState();
+  const store = state.db.stores.find((item) => item.id === storeId);
+  if (!store || store.owner_id !== state.session.userId) throw new Error('Toko pemilik tidak ditemukan.');
+  const tracking = getSimulationTracking(storeId);
+  if (enabled && !tracking.scenarios.some((scenario) => scenario.aktif)) {
+    throw new Error('Simpan skenario acuan sebelum mengaktifkan peringatan.');
+  }
+  tracking.settings = {
+    alerts_enabled: Boolean(enabled),
+    deviation_threshold_pct: threshold,
+    updated_at: new Date().toISOString(),
+  };
+  persistDb();
+  return tracking.settings;
+}
+
+export async function applySimulationPriceChanges(storeId, changes, scenarioId = null) {
+  if (!Array.isArray(changes) || changes.length < 1 || changes.length > 50) {
+    throw new Error('Pilih antara 1 dan 50 menu untuk diterapkan.');
+  }
+  if (isLive()) return liveApplySimulationPriceChanges(storeId, changes, scenarioId);
+
+  const state = getState();
+  const store = state.db.stores.find((item) => item.id === storeId);
+  if (!store || store.owner_id !== state.session.userId) throw new Error('Toko pemilik tidak ditemukan.');
+  const ids = new Set();
+  const validated = changes.map((change) => {
+    const product = state.db.products.find((item) => item.id === change.productId && item.store_id === storeId && item.aktif);
+    const price = Number(change.newPrice);
+    const hpp = Number(change.newHpp);
+    if (!product || ids.has(change.productId)) throw new Error('Produk simulasi tidak valid atau terduplikasi.');
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(hpp) || hpp < 0) {
+      throw new Error('Harga jual atau HPP simulasi tidak valid.');
+    }
+    ids.add(change.productId);
+    return { product, price, hpp };
+  });
+
+  const tracking = getSimulationTracking(storeId);
+  const activeScenario = tracking.scenarios.find((scenario) => scenario.id === scenarioId);
+  const history = [];
+  for (const { product, price, hpp } of validated) {
+    const oldPrice = Number(product.harga) || 0;
+    const oldHpp = Number(product.hpp) || 0;
+    product.harga = price;
+    product.hpp = hpp;
+    if (oldPrice !== price || oldHpp !== hpp) {
+      const expectedProduct = activeScenario?.baseline?.products?.find((item) => item.product_id === product.id);
+      const volume = expectedProduct ? Number(expectedProduct.volume_per_day) : null;
+      const hasVolume = Number.isFinite(volume) && volume >= 0;
+      const row = {
+        id: makeId('price-history'),
+        store_id: storeId,
+        product_id: product.id,
+        product_name: product.nama,
+        scenario_id: scenarioId,
+        scenario_name: tracking.scenarios.find((scenario) => scenario.id === scenarioId)?.nama || null,
+        changed_by: state.session.userId,
+        old_price: oldPrice,
+        new_price: price,
+        old_hpp: oldHpp,
+        new_hpp: hpp,
+        estimated_daily_gross_before: hasVolume ? (oldPrice - oldHpp) * volume : null,
+        estimated_daily_gross_after: hasVolume ? (price - hpp) * volume : null,
+        estimated_daily_gross_delta: hasVolume ? ((price - hpp) - (oldPrice - oldHpp)) * volume : null,
+        created_at: new Date().toISOString(),
+      };
+      tracking.priceHistory.unshift(row);
+      history.push(row);
+    }
+  }
+  persistDb();
+  return history;
+}
+
 export function saveProductWithCost(storeId, product) {
   const state = getState();
   const nama = (product.nama || '').trim();
@@ -1551,7 +1756,10 @@ export function getStoreReport(storeId, { period = '7d', source = 'all', customS
   }
 
   const storeExpenses = db.expenses.filter((e) => e.store_id === storeId);
-  const totalMonthlyExpenses = storeExpenses.reduce((s, e) => s + Number(e.nominal || 0), 0);
+  const currentMonth = todayDateStr().slice(0, 7);
+  const totalMonthlyExpenses = storeExpenses
+    .filter((e) => String(e.tanggal || '').slice(0, 7) === currentMonth)
+    .reduce((s, e) => s + Number(e.nominal || 0), 0);
   const daysInView = Math.max(1, Math.ceil((end - start) / (1000 * 3600 * 24)));
   const biayaOps = Math.round((totalMonthlyExpenses / 30) * Math.min(30, daysInView));
   const labaKotor = omzet - hpp;
@@ -1564,6 +1772,7 @@ export function getStoreReport(storeId, { period = '7d', source = 'all', customS
     }))
     .sort((a, b) => b.qty - a.qty)
     .slice(0, 6);
+  const dailySeriesAll = Array.from(dailyMap.values());
 
   return {
     omzet,
@@ -1573,7 +1782,8 @@ export function getStoreReport(storeId, { period = '7d', source = 'all', customS
     totalMonthlyExpenses,
     estLabaBersih,
     transaksi: qualifying.length,
-    dailySeries: Array.from(dailyMap.values()).slice(-7),
+    dailySeries: dailySeriesAll.slice(-7),
+    dailySeriesAll,
     hourlyBuckets,
     topProducts,
     expenses: storeExpenses,
@@ -1624,7 +1834,7 @@ export function getProduct30DayAvgVolume(storeId, productId) {
     }
   }
   if (qtyTotal > 0) {
-    return { value: Math.max(1, Math.round(qtyTotal / 7)), source: 'demo-orders' };
+    return { value: qtyTotal / 30, source: 'demo-orders' };
   }
   return { value: 15, source: 'default-estimate' };
 }
@@ -1644,9 +1854,14 @@ export function fetchNotifications() {
 }
 
 export async function markNotificationRead(notificationId) {
+  if (!notificationId) throw new Error('Notifikasi tidak valid.');
   if (isLive()) return liveMarkNotificationRead(notificationId);
   const state = getState();
-  const target = state.db.notifications.find((n) => n.id === notificationId);
+  const profile = getCurrentProfile();
+  if (!profile) throw new Error('Silakan masuk terlebih dahulu.');
+  const target = state.db.notifications.find(
+    (notification) => notification.id === notificationId && notification.user_id === profile.id
+  );
   if (target) {
     target.sudah_dibaca = true;
     persistDb();

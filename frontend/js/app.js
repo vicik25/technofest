@@ -19,6 +19,7 @@ import {
   adminSaveVenue,
   adminToggleReviewVisibility,
   adminVerifyStore,
+  applySimulationPriceChanges,
   clearCart,
   confirmPayment,
   createExpense,
@@ -31,20 +32,24 @@ import {
   fetchStoreDetail,
   fetchStoreOrders,
   getCurrentProfile,
+  getSimulationTracking,
   getStoreReport,
   lockPosModeWithOwnerPassword,
   markAllNotificationsRead,
   markNotificationRead,
   prepareProductAvgVolume,
+  prepareSimulationTracking,
   prepareStoreReport,
   registerOrUpdateOwnerStore,
   registerSessionResetHook,
   rejectPaymentProof,
   replaceCartWithStoreItem,
   saveProductWithCost,
+  saveSimulationScenario,
   saveStorePaymentSettings,
   sendQuickMessage,
   setStorePin,
+  setSimulationAlertSettings,
   signInWithWa,
   signOut,
   signUpAccount,
@@ -57,7 +62,7 @@ import {
   uploadPaymentProof,
   verifyStorePin,
 } from './services/apiAdapter.js';
-import { bootstrapLive, cleanupRealtime } from './services/liveBackend.js';
+import { bootstrapLive, cleanupRealtime, isLive } from './services/liveBackend.js';
 import { registerPushNotifications } from './services/push.js';
 import {
   PAYMENT_METHOD_LABELS,
@@ -66,6 +71,7 @@ import {
   formatRupiah,
   playNotificationChime,
   processImageUpload,
+  todayDateStr,
 } from './utils.js';
 import { renderStoreBannerVisual } from './components/cards.js';
 import { renderBootSkeleton, renderErrorState, renderPageSkeleton } from './components/feedback.js';
@@ -82,9 +88,16 @@ import { renderOwnerSetupPage, setupDraft } from './pages/merchantSetupPage.js';
 import { renderOwnerDashboard } from './pages/merchantDashboardPage.js';
 import { productFormDraft, renderOwnerProducts } from './pages/merchantProductsPage.js';
 import { renderOwnerOrders } from './pages/merchantOrdersPage.js';
-import { renderOwnerReports, reportFilterDraft } from './pages/merchantReportsPage.js';
+import { buildReportCsv, renderOwnerReports, reportFilterDraft } from './pages/merchantReportsPage.js';
 import { renderOwnerSettings, settingsDraft } from './pages/merchantSettingsPage.js';
-import { renderOwnerSimulation, simulationDraft, syncSimulationForProduct } from './pages/simulationPage.js';
+import {
+  buildSimulationBaseline,
+  buildSimulationHelpModalHtml,
+  getSimulationPriceChanges,
+  renderOwnerSimulation,
+  simulationDraft,
+  syncSimulationForProduct,
+} from './pages/simulationPage.js';
 import { posFilterDraft, renderPosPage } from './pages/posPage.js';
 import { adminFilterDraft, adminVenueDraft, renderAdminPage } from './pages/adminPage.js';
 
@@ -95,6 +108,10 @@ const uiState = {
   ordersTab: 'active',
   openReviewOrderId: null,
 };
+
+const NOTIFICATION_REMINDER_INTERVAL_MS = 2 * 24 * 60 * 60 * 1000;
+const NOTIFICATION_REMINDER_STORAGE_PREFIX = 'findineer_notification_reminder_v1:';
+const shownNotificationReminders = new Set();
 
 let demoLoginSeq = 0;
 let routeLoadSeq = 0;
@@ -120,18 +137,33 @@ async function prepareDataForPath(path) {
   const profile = getCurrentProfile();
   if (path === '/owner/dashboard') {
     if (profile?.store) {
-      await prepareStoreReport(profile.store.id, {
-        period: reportFilterDraft.period === 'custom' ? '7d' : reportFilterDraft.period,
-      });
+      await Promise.all([
+        prepareStoreReport(profile.store.id, {
+          period: reportFilterDraft.period === 'custom' ? '7d' : reportFilterDraft.period,
+        }),
+        prepareStoreReport(profile.store.id, { period: 'today' }),
+      ]);
     }
   } else if (path === '/owner/reports') {
     if (profile?.store) {
-      await prepareStoreReport(profile.store.id, reportFilterDraft);
+      await Promise.all([
+        prepareStoreReport(profile.store.id, reportFilterDraft),
+        prepareSimulationTracking(profile.store.id),
+      ]);
     }
   } else if (path === '/owner/simulation') {
     if (profile?.store) {
-      await prepareStoreReport(profile.store.id, { period: '30d' });
+      const products = fetchOwnerProducts(profile.store.id).filter((product) => product.aktif);
+      await Promise.all([
+        prepareStoreReport(profile.store.id, { period: '30d' }),
+        prepareStoreReport(profile.store.id, { period: 'today' }),
+        prepareSimulationTracking(profile.store.id),
+        ...products.map((product) => prepareProductAvgVolume(profile.store.id, product.id)),
+      ]);
     }
+  } else if (path === '/pos' && profile?.store) {
+    await prepareStoreReport(profile.store.id, { period: 'today' });
+    await prepareStoreReport(profile.store.id, { period: '30d' });
   }
 }
 
@@ -222,6 +254,11 @@ function resetTransientDrafts() {
     variableCostPerUnit: 0,
     volumePerDay: 15,
     fixedCostMonthly: 3000000,
+    scope: 'single',
+    tab: 'scenario',
+    priceChangePercent: 10,
+    selectedProductIds: null,
+    hppEdited: false,
   });
   Object.assign(posFilterDraft, { search: '', category: 'all' });
   Object.assign(adminVenueDraft, { id: null, nama: '', alamat: '', area: '', maps_url: '', tableCount: 8 });
@@ -345,6 +382,7 @@ function renderApp() {
 
   preserveFocusAroundRender(() => {
     appEl.innerHTML = html;
+    removeLiveDemoControls(appEl);
     if (prevRoute !== path) {
       const target = appEl.querySelector('.main-public, .merchant-content, .pos-workspace, .admin-shell .page-section');
       if (target) target.classList.add('page-enter');
@@ -358,6 +396,24 @@ function renderApp() {
   }
 
   observeVisualEffects();
+  maybeShowNotificationReminder();
+}
+
+function removeLiveDemoControls(root) {
+  if (!isLive() || !root || demoToolsEnabled()) return;
+
+  root.querySelectorAll('[data-demo-only]').forEach((section) => section.remove());
+  root
+    .querySelectorAll('[data-action="demo-login"], [data-action="open-demo-switcher"], [data-action="reset-demo-data"]')
+    .forEach((control) => {
+      const row = control.closest('.row-wrap, .footer-links');
+      control.remove();
+      if (row && !row.querySelector('button, a, input, select, textarea')) row.remove();
+    });
+}
+
+function demoToolsEnabled() {
+  return typeof window !== 'undefined' && window.FINDINEER_ENABLE_DEMO_TOOLS === true;
 }
 
 async function withSubmitLock(key, fn) {
@@ -384,11 +440,69 @@ function openModal(innerHtml) {
       <div class="modal-card">${innerHtml}</div>
     </div>
   `;
+  removeLiveDemoControls(root);
 }
 
 function closeModal() {
   const root = document.getElementById('modal-root');
   if (root) root.innerHTML = '';
+}
+
+function maybeShowNotificationReminder() {
+  const state = getState();
+  if (state.bootLoading || state.routeLoading || state.authTransitioning || state.routeError) return;
+
+  const profile = getCurrentProfile();
+  if (!profile?.id || typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission === 'granted') return;
+
+  const storageKey = `${NOTIFICATION_REMINDER_STORAGE_PREFIX}${profile.id}`;
+  if (shownNotificationReminders.has(storageKey)) return;
+
+  const now = Date.now();
+  let lastPromptAt = 0;
+  try {
+    lastPromptAt = Number(localStorage.getItem(storageKey)) || 0;
+  } catch {
+    lastPromptAt = 0;
+  }
+  if (now - lastPromptAt < NOTIFICATION_REMINDER_INTERVAL_MS) return;
+
+  const modalRoot = document.getElementById('modal-root');
+  if (modalRoot?.innerHTML.trim()) return;
+
+  shownNotificationReminders.add(storageKey);
+  try {
+    localStorage.setItem(storageKey, String(now));
+  } catch {
+    // Keep this reminder to at most once per page session if storage is unavailable.
+  }
+
+  const permissionDenied = Notification.permission === 'denied';
+  openModal(`
+    <section class="stack-md" data-notification-reminder="true">
+      <div class="row-between">
+        <h2 class="font-display" style="font-size:1.2rem;color:var(--ink);">Aktifkan notifikasi FINDINEER?</h2>
+        <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Tutup</button>
+      </div>
+      ${
+        permissionDenied
+          ? `
+            <p class="text-muted" style="font-size:0.88rem;">Izin notifikasi untuk situs ini sebelumnya diblokir. Untuk mengaktifkannya, buka ikon pengaturan/kunci di samping alamat situs, masuk ke <strong>Setelan situs → Notifikasi</strong>, lalu pilih <strong>Izinkan</strong> dan muat ulang halaman.</p>
+            <p class="text-soft" style="font-size:0.8rem;">Demi keamanan, browser tidak mengizinkan FINDINEER membuka setelan izin itu secara langsung.</p>
+            <button type="button" class="btn btn-outline" data-action="close-modal">Nanti saja</button>
+          `
+          : `
+            <p class="text-muted" style="font-size:0.88rem;">Notifikasi membantu memberi tahu perubahan pesanan. Ini opsional; FINDINEER tetap bisa digunakan tanpa mengaktifkannya.</p>
+            <p class="text-soft" style="font-size:0.8rem;">Browser akan menampilkan permintaan izin. Kamu bisa menolaknya atau memilih “Nanti saja”.</p>
+            <div class="row-wrap">
+              <button type="button" class="btn btn-primary" data-action="enable-push">${ICONS.bell} Aktifkan notifikasi</button>
+              <button type="button" class="btn btn-outline" data-action="close-modal">Nanti saja</button>
+            </div>
+          `
+      }
+    </section>
+  `);
 }
 
 function showShareStoreModal(storeId) {
@@ -464,7 +578,7 @@ function showAccountMenuModal() {
       <a href="#/orders" class="btn btn-outline" data-action="close-modal">Riwayat Pesanan Saya</a>
       <button type="button" class="btn btn-danger-outline" data-action="logout">Keluar dari Akun</button>
     </div>
-    <div style="border-top:1px solid var(--sand-line);padding-top:12px;" class="stack-sm">
+    <div data-demo-only style="border-top:1px solid var(--sand-line);padding-top:12px;" class="stack-sm">
       <strong style="font-size:0.84rem;">Ganti Cepat Akun Demo:</strong>
       <div class="row-wrap">
         <button type="button" class="btn btn-sm btn-outline" data-action="demo-login" data-role="customer" data-redirect="/kedai">Pelanggan (Rina)</button>
@@ -803,6 +917,11 @@ async function handleActionClick(el, event) {
       return;
     }
 
+    if (action === 'sim-help') {
+      openModal(buildSimulationHelpModalHtml());
+      return;
+    }
+
     if (action === 'open-product-detail') {
       const html = buildProductDetailModalHtml(el.dataset.storeSlug, el.dataset.productId);
       if (html) openModal(html);
@@ -810,6 +929,7 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'open-demo-switcher') {
+      if (isLive() && !demoToolsEnabled()) throw new Error('Akun demo dinonaktifkan saat Supabase live digunakan.');
       event.preventDefault();
       openModal(`
         <div class="row-between">
@@ -827,6 +947,7 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'reset-demo-data') {
+      if (isLive() && !demoToolsEnabled()) throw new Error('Reset data demo tidak tersedia saat Supabase live digunakan.');
       event.preventDefault();
       resetDemoDatabase();
       addToast('Data simulasi dikembalikan ke kondisi awal.', 'ok');
@@ -835,6 +956,7 @@ async function handleActionClick(el, event) {
     }
 
     if (action === 'demo-login') {
+      if (isLive() && !demoToolsEnabled()) throw new Error('Login akun demo dinonaktifkan saat Supabase live digunakan.');
       const seq = ++demoLoginSeq;
       const role = el.dataset.role;
       const redir = el.dataset.redirect;
@@ -1100,10 +1222,29 @@ async function handleActionClick(el, event) {
       return;
     }
     if (action === 'enable-push') {
+      if (el.closest('[data-notification-reminder]')) closeModal();
       const result = await registerPushNotifications();
       state.pushEnabled = result.ok;
       addToast(result.message || (result.ok ? 'Notifikasi diaktifkan.' : 'Gagal mengaktifkan notifikasi.'), result.ok ? 'ok' : 'err');
       renderApp();
+      return;
+    }
+    if (action === 'export-owner-report') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      const report = getStoreReport(profile.store.id, reportFilterDraft);
+      const tracking = getSimulationTracking(profile.store.id);
+      const csv = buildReportCsv(report, reportFilterDraft, tracking);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `findineer-laporan-${reportFilterDraft.period}-${todayDateStr()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      addToast('Laporan CSV berhasil diunduh dan dapat dibuka di Excel.', 'ok');
       return;
     }
     if (action === 'show-pickup-qr') {
@@ -1293,9 +1434,121 @@ async function handleActionClick(el, event) {
           await prepareProductAvgVolume(profile.store.id, sel.id);
           const rep = getStoreReport(profile.store.id, { period: '30d' });
           syncSimulationForProduct(profile.store.id, sel, rep.totalMonthlyExpenses || 3000000);
+          simulationDraft.scope = 'single';
+          simulationDraft.tab = 'scenario';
+          simulationDraft.priceChangePercent = 10;
+          simulationDraft.selectedProductIds = null;
           renderApp();
         }
       }
+      return;
+    }
+    if (action === 'sim-scope') {
+      simulationDraft.scope = el.dataset.scope === 'store' ? 'store' : 'single';
+      renderApp();
+      return;
+    }
+    if (action === 'sim-tab') {
+      simulationDraft.tab = el.dataset.tab === 'summary' ? 'summary' : 'scenario';
+      renderApp();
+      return;
+    }
+    if (action === 'sim-product-toggle') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) return;
+      const productIds = new Set(
+        simulationDraft.selectedProductIds ||
+          fetchOwnerProducts(profile.store.id).filter((product) => product.aktif).map((product) => product.id)
+      );
+      if (el.checked) productIds.add(el.dataset.productId);
+      else productIds.delete(el.dataset.productId);
+      simulationDraft.selectedProductIds = [...productIds];
+      renderApp();
+      return;
+    }
+    if (action === 'sim-apply-price') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      const changes = getSimulationPriceChanges(fetchOwnerProducts(profile.store.id));
+      if (!changes.length) {
+        addToast('Tidak ada perubahan harga atau HPP untuk diterapkan.', 'info');
+        return;
+      }
+      openModal(`
+        <div class="row-between">
+          <h2 class="font-display" style="font-size:1.2rem;color:var(--ink);">Konfirmasi perubahan harga</h2>
+          <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Batal</button>
+        </div>
+        <p class="text-muted" style="font-size:0.86rem;">Periksa perubahan berikut. Harga dan HPP pada semua menu akan disimpan sebagai satu transaksi; jika ada kegagalan, seluruh perubahan dibatalkan.</p>
+        <div class="data-table-wrap" style="max-height:280px;overflow:auto;">
+          <table class="data-table">
+            <thead><tr><th>Menu</th><th>Harga lama</th><th>Harga baru</th><th>HPP baru</th></tr></thead>
+            <tbody>${changes.map(({ product, price, hpp }) => `
+              <tr><td>${escapeHtml(product.nama)}</td><td>${formatRupiah(product.harga)}</td><td><strong>${formatRupiah(price)}</strong></td><td>${formatRupiah(hpp)}</td></tr>
+            `).join('')}</tbody>
+          </table>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" data-action="sim-confirm-apply">Konfirmasi &amp; Simpan ${changes.length} menu</button>
+      `);
+      return;
+    }
+    if (action === 'sim-confirm-apply') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      closeModal();
+      const changes = getSimulationPriceChanges(fetchOwnerProducts(profile.store.id));
+      if (!changes.length) {
+        addToast('Data menu sudah berubah; tidak ada perubahan harga untuk disimpan.', 'info');
+        return;
+      }
+      await withSubmitLock('sim-price-apply', async () => {
+        const activeScenario = getSimulationTracking(profile.store.id).scenarios.find((scenario) => scenario.aktif);
+        await applySimulationPriceChanges(
+          profile.store.id,
+          changes.map(({ product, price, hpp }) => ({
+            productId: product.id,
+            newPrice: price,
+            newHpp: hpp,
+          })),
+          activeScenario?.id || null
+        );
+        closeModal();
+        addToast(`${changes.length} perubahan harga berhasil disimpan dan dicatat.`, 'ok');
+        renderApp();
+      });
+      return;
+    }
+    if (action === 'sim-save-baseline') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      const result = buildSimulationBaseline(profile.store.id, fetchOwnerProducts(profile.store.id));
+      const name = simulationDraft.scenarioNameDraft.trim() || result.name;
+      await saveSimulationScenario(profile.store.id, {
+        name,
+        scope: result.scope,
+        baseline: result.baseline,
+      });
+      simulationDraft.scenarioNameDraft = '';
+      await prepareSimulationTracking(profile.store.id);
+      addToast('Skenario acuan berhasil disimpan.', 'ok');
+      renderApp();
+      return;
+    }
+    if (action === 'sim-save-alert-settings') {
+      const profile = getCurrentProfile();
+      if (!profile?.store) throw new Error('Toko pemilik tidak ditemukan.');
+      await setSimulationAlertSettings(profile.store.id, {
+        enabled: simulationDraft.alertEnabledDraft,
+        thresholdPct: simulationDraft.alertThresholdDraft,
+      });
+      await prepareSimulationTracking(profile.store.id);
+      addToast(
+        simulationDraft.alertEnabledDraft
+          ? 'Peringatan penyimpangan berhasil diaktifkan.'
+          : 'Peringatan penyimpangan berhasil dinonaktifkan.',
+        'ok'
+      );
+      renderApp();
       return;
     }
 
@@ -1547,9 +1800,28 @@ async function handleInputChange(target) {
     renderApp();
     return;
   }
+  if (action === 'sim-scenario-name') {
+    simulationDraft.scenarioNameDraft = target.value;
+    return;
+  }
+  if (action === 'sim-alert-enabled') {
+    simulationDraft.alertEnabledDraft = Boolean(target.checked);
+    const saveButton = document.querySelector('[data-action="sim-save-alert-settings"]');
+    const storeId = getCurrentProfile()?.store?.id;
+    const hasBaseline = Boolean(storeId && getSimulationTracking(storeId).scenarios.some((scenario) => scenario.aktif));
+    if (saveButton) saveButton.disabled = simulationDraft.alertEnabledDraft && !hasBaseline;
+    return;
+  }
+  if (action === 'sim-alert-threshold') {
+    simulationDraft.alertThresholdDraft = target.value;
+    return;
+  }
   if (action === 'sim-input') {
     const val = target.value === '' ? '' : Number(target.value);
     simulationDraft[target.dataset.field] = val;
+    if (target.dataset.field === 'ingredientCost' || target.dataset.field === 'productionCost') {
+      simulationDraft.hppEdited = true;
+    }
     renderApp();
     return;
   }
@@ -1729,7 +2001,9 @@ async function handleFileOrSelectChange(target) {
     }
     if (action === 'sim-product') {
       const profile = getCurrentProfile();
-      const prod = state.db.products.find((p) => p.id === target.value);
+      const prod = profile?.store
+        ? fetchOwnerProducts(profile.store.id).find((p) => p.id === target.value)
+        : null;
       if (profile?.store && prod) {
         await prepareProductAvgVolume(profile.store.id, prod.id);
         const rep = getStoreReport(profile.store.id, { period: '30d' });
@@ -2217,6 +2491,8 @@ function observeVisualEffects() {
 async function init() {
   const state = getState();
   const wantsLive = typeof window !== 'undefined' && Boolean(window.FINDINEER_USE_SUPABASE);
+  const allowDemoFallback =
+    typeof window !== 'undefined' && window.FINDINEER_ALLOW_DEMO_FALLBACK === true;
 
   lastObservedPath = parseRoute().path;
   initThemeListener(renderApp);
@@ -2234,7 +2510,18 @@ async function init() {
 
   const liveOk = await bootstrapLive();
   if (wantsLive) {
-    BACKEND_INTEGRATION_STATUS.mode = liveOk ? 'live-supabase' : 'frontend-demo';
+    BACKEND_INTEGRATION_STATUS.mode = liveOk
+      ? 'live-supabase'
+      : allowDemoFallback
+        ? 'frontend-demo'
+        : 'backend-unavailable';
+    if (!liveOk && !allowDemoFallback) {
+      state.bootLoading = false;
+      state.routeError = 'Tidak dapat tersambung ke Supabase. Periksa konfigurasi dan status backend, lalu muat ulang halaman.';
+      renderApp();
+      return;
+    }
+    if (!liveOk) addToast('Gagal menyambung Supabase. Memakai data demo.', 'err');
   }
   state.bootLoading = false;
   renderApp();

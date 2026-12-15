@@ -10,7 +10,7 @@ import {
   getProduct30DayAvgVolume,
   getStoreReport,
 } from '../services/apiAdapter.js';
-import { renderOnlineVsPosChart } from '../components/charts.js';
+import { renderDailyBepProgress, renderOnlineVsPosChart } from '../components/charts.js';
 import { renderMerchantShell } from '../components/shell.js';
 import { ORDER_STATUS_LABELS, SERVICE_MODE_LABELS, escapeHtml, formatRupiah } from '../utils.js';
 import { requireOwnerStore } from './merchantGuard.js';
@@ -24,6 +24,7 @@ export function renderOwnerDashboard() {
 
   const period = reportFilterDraft.period === 'custom' ? '7d' : reportFilterDraft.period;
   const rep = getStoreReport(store.id, { period });
+  const todayReport = getStoreReport(store.id, { period: 'today' });
   const orders = fetchStoreOrders(store.id);
   const products = fetchOwnerProducts(store.id);
 
@@ -41,11 +42,17 @@ export function renderOwnerDashboard() {
   const flagship = activeProds[0] || null;
   let simPreviewHtml = '';
   if (flagship) {
-    const unitHpp = Number(flagship.hpp ?? 0);
-    const unitMargin = flagship.harga - unitHpp;
-    const avgVol = getProduct30DayAvgVolume(store.id, flagship.id).value;
-    const estMonthlyGross = unitMargin * avgVol * 30;
-    const estMonthlyNet = estMonthlyGross - (rep.totalMonthlyExpenses || 0);
+    const hasHpp = flagship.hpp !== null && flagship.hpp !== undefined && flagship.hpp !== '';
+    const unitHpp = hasHpp ? Number(flagship.hpp) : null;
+    const unitMargin = hasHpp ? Number(flagship.harga) - unitHpp : null;
+    const volumeInfo = getProduct30DayAvgVolume(store.id, flagship.id);
+    const avgVol = Number(volumeInfo.value);
+    const hasObservedVolume =
+      ['rpc', 'orders-cache', 'demo-orders'].includes(volumeInfo.source) &&
+      Number.isFinite(avgVol) &&
+      avgVol > 0;
+    const estMonthlyGross = hasObservedVolume && unitMargin !== null ? unitMargin * avgVol * 30 : null;
+    const estMonthlyNet = estMonthlyGross === null ? null : estMonthlyGross - (rep.totalMonthlyExpenses || 0);
     simPreviewHtml = `
       <div class="paper-panel paper-panel-accent-red stack-md">
         <div class="row-between">
@@ -65,19 +72,19 @@ export function renderOwnerDashboard() {
           </div>
           <div class="dash-sim-cell">
             <span class="text-soft" style="font-size:0.73rem;">Margin / Porsi</span>
-            <strong class="text-ok" style="font-size:0.92rem;">${formatRupiah(unitMargin)}</strong>
+            <strong class="${unitMargin === null ? 'text-muted' : unitMargin >= 0 ? 'text-ok' : 'text-err'}" style="font-size:0.92rem;">${unitMargin === null ? 'HPP belum diisi' : formatRupiah(unitMargin)}</strong>
           </div>
           <div class="dash-sim-cell">
-            <span class="text-soft" style="font-size:0.73rem;">Rata-rata 30 Hari</span>
-            <strong style="font-size:0.92rem;">${avgVol} porsi / hari</strong>
+            <span class="text-soft" style="font-size:0.73rem;">Volume rata-rata 30 Hari</span>
+            <strong style="font-size:0.92rem;">${hasObservedVolume ? `${avgVol.toLocaleString('id-ID', { maximumFractionDigits: 2 })} porsi / hari` : 'Belum ada data'}</strong>
           </div>
           <div class="dash-sim-cell">
             <span class="text-soft" style="font-size:0.73rem;">Est. Laba Bersih / Bln</span>
-            <strong class="${estMonthlyNet >= 0 ? 'text-ok' : 'text-err'}" style="font-size:0.92rem;">${formatRupiah(estMonthlyNet)}</strong>
+            <strong class="${estMonthlyNet === null ? 'text-muted' : estMonthlyNet >= 0 ? 'text-ok' : 'text-err'}" style="font-size:0.92rem;">${estMonthlyNet === null ? 'Data belum cukup' : formatRupiah(estMonthlyNet)}</strong>
           </div>
         </div>
         <p class="text-soft" style="font-size:0.79rem;">
-          Estimasi dari data produk &amp; biaya tercatat. Uji modal, harga, dan BEP di Simulasi Bisnis.
+          Estimasi laba hanya ditampilkan jika HPP dan volume 30 hari tersedia; biaya operasional tercatat dapat belum lengkap.
         </p>
       </div>
     `;
@@ -158,6 +165,7 @@ export function renderOwnerDashboard() {
     </div>
 
     ${simPreviewHtml}
+    ${renderDailyBepProgress(todayReport.labaKotor, todayReport.totalMonthlyExpenses)}
 
     <div class="merchant-2col">
       <section class="paper-panel report-card-accent stack-md">

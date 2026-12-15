@@ -32,7 +32,7 @@ export function renderProfilePage() {
             <a href="#/login?redirect=/account" class="btn btn-primary btn-lg">Masuk Sekarang</a>
             <a href="#/register?redirect=/account" class="btn btn-yellow btn-lg">Daftar Akun Baru</a>
           </div>
-          <div class="paper-well stack-sm" style="text-align:left;">
+          <div class="paper-well stack-sm" data-demo-only style="text-align:left;">
             <strong style="font-size:0.84rem;">Coba Instan Akun Demo:</strong>
             <div class="row-wrap">
               <button type="button" class="btn btn-sm btn-yellow" data-action="demo-login" data-role="customer" data-redirect="/account">Pelanggan (Rina)</button>
@@ -234,7 +234,7 @@ export function renderProfilePage() {
           </div>
         </div>
 
-        <div class="paper-panel stack-md" style="background:var(--sand);">
+        <div class="paper-panel stack-md" data-demo-only style="background:var(--sand);">
           <div class="row-between">
             <h2 class="font-display" style="font-size:1.15rem;">Beralih Akun Demo</h2>
             ${state.authTransitioning ? `<span class="spinner-dot"></span>` : ''}

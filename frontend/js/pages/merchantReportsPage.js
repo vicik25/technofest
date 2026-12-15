@@ -4,10 +4,10 @@
 
 import { getState } from '../state.js';
 import { MERCHANT_MINI_ART } from '../foodArt.js';
-import { getStoreReport } from '../services/apiAdapter.js';
+import { getSimulationTracking, getStoreReport } from '../services/apiAdapter.js';
 import { renderHourlyChart, renderOnlineVsPosChart } from '../components/charts.js';
 import { renderMerchantShell } from '../components/shell.js';
-import { escapeHtml, formatRupiah, todayDateStr } from '../utils.js';
+import { escapeHtml, formatDateTimeId, formatRupiah, todayDateStr } from '../utils.js';
 import { requireOwnerStore } from './merchantGuard.js';
 import { renderOwnerSetupPage } from './merchantSetupPage.js';
 
@@ -18,6 +18,73 @@ export const reportFilterDraft = {
   customEnd: todayDateStr(),
 };
 
+function csvCell(value) {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (typeof value === 'string' && /^[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+export function buildReportCsv(report, filters, tracking) {
+  const endDate = filters.period === 'custom' ? filters.customEnd : todayDateStr();
+  let startDate = endDate;
+  const periodDays = filters.period === 'today' ? 1 : filters.period === '30d' ? 30 : filters.period === 'custom' ? 0 : 7;
+  if (periodDays > 1) {
+    const start = new Date(`${endDate}T00:00:00`);
+    start.setDate(start.getDate() - periodDays + 1);
+    startDate = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+  } else if (filters.period === 'custom') {
+    startDate = filters.customStart;
+  }
+  const reportExpenses = (report.expenses || []).filter(
+    (expense) => String(expense.tanggal || '') >= startDate && String(expense.tanggal || '') <= endDate
+  );
+  const rows = [
+    ['Laporan FINDINEER'],
+    ['Periode', filters.period, 'Sumber', filters.source],
+    ['Tanggal mulai kustom', filters.customStart || '', 'Tanggal akhir kustom', filters.customEnd || ''],
+    ['Omzet', report.omzet, 'HPP', report.hpp, 'Laba kotor', report.labaKotor],
+    ['Biaya operasional', report.biayaOps, 'Estimasi laba bersih', report.estLabaBersih],
+    [],
+    ['Rincian harian'],
+    ['Tanggal', 'Omzet online', 'Omzet kasir'],
+    ...(report.dailySeriesAll || report.dailySeries || []).map((day) => [day.date, day.online, day.pos]),
+    [],
+    ['Produk terlaris'],
+    ['Nama produk', 'Terjual', 'Omzet', 'Margin (%)'],
+    ...(report.topProducts || []).map((product) => [product.nama, product.qty, product.omzet, product.marginPct]),
+    [],
+    ['Biaya operasional'],
+    ['Nama biaya', 'Tanggal', 'Nominal'],
+    ...reportExpenses.map((expense) => [expense.nama, expense.tanggal, expense.nominal]),
+    [],
+    ['Riwayat perubahan harga dari simulasi'],
+    ['Waktu', 'Menu', 'Harga lama', 'Harga baru', 'HPP lama', 'HPP baru', 'Estimasi laba kotor/hari sebelum', 'Estimasi laba kotor/hari sesudah', 'Perubahan laba kotor/hari', 'Skenario'],
+    ...((tracking?.priceHistory || []).map((item) => [
+      item.created_at,
+      item.product_name,
+      item.old_price,
+      item.new_price,
+      item.old_hpp,
+      item.new_hpp,
+      item.estimated_daily_gross_before,
+      item.estimated_daily_gross_after,
+      item.estimated_daily_gross_delta,
+      item.scenario_name,
+    ])),
+    [],
+    ['Peringatan penyimpangan'],
+    ['Waktu', 'Skenario', 'Target laba kotor harian', 'Aktual rata-rata harian', 'Penyimpangan (%)'],
+    ...((tracking?.alerts || []).map((item) => [
+      item.created_at,
+      item.scenario_name,
+      item.expected_daily_gross,
+      item.actual_daily_gross,
+      item.deviation_pct,
+    ])),
+  ];
+  return `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
+}
+
 export function renderOwnerReports() {
   const { store, errorHtml } = requireOwnerStore();
   if (errorHtml) return errorHtml;
@@ -25,6 +92,7 @@ export function renderOwnerReports() {
 
   const state = getState();
   const rep = getStoreReport(store.id, reportFilterDraft);
+  const tracking = getSimulationTracking(store.id);
   const isAddingExpense = Boolean(state.submittingKeys['owner-expense-form']);
 
   const body = `
@@ -37,6 +105,7 @@ export function renderOwnerReports() {
         </div>
       </div>
       <span class="badge ${rep.estLabaBersih >= 0 ? 'badge-ok' : 'badge-err'}">Est. Laba Bersih: ${formatRupiah(rep.estLabaBersih)}</span>
+      <button type="button" class="btn btn-sm btn-primary" data-action="export-owner-report">Unduh Excel (CSV)</button>
     </div>
 
     <div class="paper-panel row-between">
@@ -86,6 +155,50 @@ export function renderOwnerReports() {
         ${renderHourlyChart(rep.hourlyBuckets)}
       </section>
     </div>
+
+    <section class="paper-panel stack-sm">
+      <h2 style="font-size:1.05rem;">Riwayat perubahan harga dari simulasi</h2>
+      <p class="text-muted" style="font-size:0.82rem;">Harga dan HPP sebelum/sesudah perubahan dari simulasi. Dampak laba harian adalah estimasi berdasarkan volume acuan yang disimpan, bukan hasil aktual.</p>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Waktu</th><th>Menu</th><th>Harga lama → baru</th><th>HPP lama → baru</th><th>Estimasi laba kotor/hari (sebelum → sesudah)</th><th>Skenario</th></tr></thead>
+          <tbody>${tracking.priceHistory.length
+            ? tracking.priceHistory.map((item) => `
+              <tr>
+                <td>${escapeHtml(formatDateTimeId(item.created_at))}</td>
+                <td><strong>${escapeHtml(item.product_name || 'Menu')}</strong></td>
+                <td>${formatRupiah(item.old_price)} → <strong>${formatRupiah(item.new_price)}</strong></td>
+                <td>${formatRupiah(item.old_hpp)} → <strong>${formatRupiah(item.new_hpp)}</strong></td>
+                <td>${item.estimated_daily_gross_before === null || item.estimated_daily_gross_before === undefined
+                  ? 'Volume acuan tidak tersedia'
+                  : `${formatRupiah(item.estimated_daily_gross_before)} → ${formatRupiah(item.estimated_daily_gross_after)}`}</td>
+                <td>${escapeHtml(item.scenario_name || 'Tanpa acuan')}</td>
+              </tr>`).join('')
+            : '<tr><td colspan="6" class="text-muted">Belum ada perubahan harga dari simulasi.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="paper-panel stack-sm">
+      <h2 style="font-size:1.05rem;">Peringatan hasil usaha</h2>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Waktu</th><th>Skenario</th><th>Target / hari</th><th>Aktual / hari</th><th>Selisih</th></tr></thead>
+          <tbody>${tracking.alerts.length
+            ? tracking.alerts.map((item) => `
+              <tr>
+                <td>${escapeHtml(formatDateTimeId(item.created_at))}</td>
+                <td>${escapeHtml(item.scenario_name || 'Skenario acuan')}</td>
+                <td>${formatRupiah(item.expected_daily_gross)}</td>
+                <td>${formatRupiah(item.actual_daily_gross)}</td>
+                <td class="text-err"><strong>${Number(item.deviation_pct).toLocaleString('id-ID')}%</strong></td>
+              </tr>`).join('')
+            : '<tr><td colspan="5" class="text-muted">Belum ada peringatan tercatat.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <div class="merchant-2col">
       <section class="paper-panel stack-sm">

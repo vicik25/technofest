@@ -35,3 +35,26 @@ await t('fetchMarketplaceStores sanitasi pencarian', async () => { calls.length 
 await t('fetchStoreDetail memakai view ulasan', async () => { calls.length = 0; await api.fetchStoreDetail('x').catch(()=>{}); console.log('  tabel dibaca:', [...new Set(calls.filter(c=>c[0]==='from').map(c=>c[1]))].join(', ')); });
 await t('uploadStoreQris path', async () => { calls.length = 0; const u = await api.uploadStoreQris('S1', file('image/png')); console.log('  ', u); });
 await t('uploadPreRegisterMedia path', async () => { const u = await api.uploadPreRegisterMedia('U1', 'logo.png', file('image/png')); console.log('  ', u); });
+calls.length = 0;
+await api.markNotificationRead('n1');
+const notificationQuery = calls.find((call) => call[0] === 'from' && call[1] === 'notifications');
+const notificationFilters = notificationQuery?.[2].filter((operation) => operation[0] === 'eq') || [];
+if (
+  !notificationFilters.some((operation) => operation[1] === 'id' && operation[2] === 'n1') ||
+  !notificationFilters.some((operation) => operation[1] === 'user_id' && operation[2] === 'u1')
+) {
+  throw new Error('markNotificationRead must scope updates to the signed-in user and notification.');
+}
+console.log('OK   markNotificationRead hanya mengubah notifikasi pengguna aktif');
+calls.length = 0;
+await api.saveProductWithCost('s1', { nama: ' Menu Uji ', kategori: '', harga: '12000', stok: 3 }, 5000);
+const productSaveCall = calls.find((call) => call[0] === 'rpc' && call[1] === 'save_product_with_cost');
+if (
+  !productSaveCall ||
+  productSaveCall[2].p_store_id !== 's1' ||
+  productSaveCall[2].p_product.nama !== 'Menu Uji' ||
+  productSaveCall[2].p_hpp !== 5000
+) {
+  throw new Error('saveProductWithCost must use the atomic RPC with normalized product and HPP values.');
+}
+console.log('OK   produk dan HPP disimpan lewat satu RPC atomik');

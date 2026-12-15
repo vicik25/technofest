@@ -86,7 +86,7 @@ export function renderCartCheckoutPage() {
             <a href="#/register?redirect=/checkout" class="btn btn-lg btn-primary">Daftar dengan Nama &amp; WhatsApp</a>
             <a href="#/login?redirect=/checkout" class="btn btn-lg btn-outline">Sudah Punya Akun? Masuk</a>
           </div>
-          <div style="border-top:1px solid var(--sand-line);padding-top:12px;">
+          <div data-demo-only style="border-top:1px solid var(--sand-line);padding-top:12px;">
             <span class="text-soft" style="font-size:0.8rem;">Atau uji instan dengan akun demo:</span>
             <button type="button" class="btn btn-sm btn-yellow" style="margin-left:8px;" data-action="demo-login" data-role="customer" data-redirect="/checkout">Masuk sebagai Rina (Pelanggan)</button>
           </div>

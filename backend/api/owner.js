@@ -4,6 +4,7 @@
  * PIN kasir, produk dan HPP, POS, papan pesanan, dan pesan cepat.
  */
 import { supabase } from '../supabaseClient.js';
+import { migrationHint } from './helpers.js';
 
 export async function fetchOwnerStoreTables(storeId) {
   const { data, error } = await supabase
@@ -118,52 +119,24 @@ export async function fetchOwnerProducts(storeId) {
 
 export async function saveProductWithCost(storeId, product, hpp) {
   const payload = {
-    store_id: storeId,
-    nama: product.nama.trim(),
-    kategori: product.kategori.trim(),
+    ...product,
+    nama: String(product.nama || '').trim(),
+    kategori: String(product.kategori || '').trim() || 'Menu Utama',
     harga: Number(product.harga),
     stok: Number(product.stok),
     ambang_stok: Number(product.ambang_stok ?? 5),
-    foto_url: (product.foto_url || '').trim() || 'dish-showcase.svg',
+    foto_url: String(product.foto_url || '').trim() || 'dish-showcase.svg',
     aktif: product.aktif ?? true,
   };
 
-  let savedProduct;
-  if (product.id) {
-    const { data, error } = await supabase
-      .from('products')
-      .update(payload)
-      .eq('id', product.id)
-      .eq('store_id', storeId)
-      .select()
-      .single();
-    if (error) throw error;
-    savedProduct = data;
-  } else {
-    const { data, error } = await supabase
-      .from('products')
-      .insert(payload)
-      .select()
-      .single();
-    if (error) throw error;
-    savedProduct = data;
-  }
+  const { data, error } = await supabase.rpc('save_product_with_cost', {
+    p_store_id: storeId,
+    p_product: payload,
+    p_hpp: hpp === undefined || hpp === null || hpp === '' ? null : Number(hpp),
+  });
 
-  if (hpp !== undefined && hpp !== null && hpp !== '') {
-    const { error: costErr } = await supabase
-      .from('product_costs')
-      .upsert(
-        {
-          product_id: savedProduct.id,
-          store_id: storeId,
-          hpp: Number(hpp),
-        },
-        { onConflict: 'product_id' }
-      );
-    if (costErr) throw costErr;
-  }
-
-  return savedProduct;
+  if (error) throw migrationHint(error, 'Simpan produk dan HPP', '17_atomic_product_costs.sql');
+  return data;
 }
 
 export async function createPosOrder({
