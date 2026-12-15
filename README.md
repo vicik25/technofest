@@ -1,4 +1,4 @@
-# FINDINEER / LapakKita
+# FINDENEER
 
 Marketplace kuliner UMKM + POS foodcourt: pembayaran manual (tunai, QRIS, transfer)
 yang dikonfirmasi toko, nomor antrean harian, pesan cepat, laporan HPP, modul admin,
