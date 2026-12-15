@@ -150,8 +150,8 @@ VALUES
     'Stand A1, Foodcourt Pesisir Plaza, Cipatujah',
     'Cipatujah',
     'https://maps.app.goo.gl/seafoodtehnia',
-    'https://placehold.co/200x200/0f766e/ffffff?text=STN',
-    NULL,
+    'https://images.unsplash.com/photo-1600175074394-f2f4c500f7ea?auto=format&fit=crop&w=400&h=400&q=80',
+    'https://images.unsplash.com/photo-1600175074394-f2f4c500f7ea?auto=format&fit=crop&w=1200&h=600&q=80',
     'public',
     'approved',
     '00000000-0000-4000-8000-000000000001'::uuid,
@@ -175,8 +175,8 @@ VALUES
     'Jl. Raya Singaparna No. 45, Singaparna',
     'Singaparna',
     'https://maps.app.goo.gl/nasiliwetbueuis',
-    'https://placehold.co/200x200/92400e/ffffff?text=NLB',
-    NULL,
+    'https://images.unsplash.com/photo-1642653585455-d0be84e20271?auto=format&fit=crop&w=400&h=400&q=80',
+    'https://images.unsplash.com/photo-1642653585455-d0be84e20271?auto=format&fit=crop&w=1200&h=600&q=80',
     'public',
     'approved',
     '00000000-0000-4000-8000-000000000001'::uuid,
@@ -200,8 +200,8 @@ VALUES
     'Stand 3, Pujasera Alun-alun, Singaparna',
     'Singaparna',
     'https://maps.app.goo.gl/smoothiesaladhijau',
-    'https://placehold.co/200x200/166534/ffffff?text=SSH',
-    NULL,
+    'https://images.unsplash.com/photo-1490731678285-2e5640f5a918?auto=format&fit=crop&w=400&h=400&q=80',
+    'https://images.unsplash.com/photo-1490731678285-2e5640f5a918?auto=format&fit=crop&w=1200&h=600&q=80',
     'public',
     'approved',
     '00000000-0000-4000-8000-000000000001'::uuid,
@@ -214,7 +214,15 @@ VALUES
     4.60,
     21
   )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE
+SET
+  logo_url = EXCLUDED.logo_url,
+  foto_url = EXCLUDED.foto_url,
+  deskripsi = EXCLUDED.deskripsi,
+  metode_aktif = EXCLUDED.metode_aktif,
+  metode_bayar_aktif = EXCLUDED.metode_bayar_aktif,
+  pakai_nomor_meja = EXCLUDED.pakai_nomor_meja,
+  durasi_meja_menit = EXCLUDED.durasi_meja_menit;
 
 -- ----------------------------------------------------------------------------
 -- 3. PIN kasir (default: 1234)
@@ -279,25 +287,25 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.products (id, store_id, nama, kategori, harga, stok, ambang_stok, foto_url, aktif)
 VALUES
   -- Seafood Bakar Teh Nia
-  ('30000000-0000-4000-8000-000000000141'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Ikan bakar sambal kecap', 'Seafood', 28000, 20, 5, 'https://placehold.co/400x400/0f766e/ffffff?text=Ikan+Bakar', true),
-  ('30000000-0000-4000-8000-000000000142'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Cumi saus padang', 'Seafood', 32000, 15, 4, 'https://placehold.co/400x400/0f766e/ffffff?text=Cumi+Padang', true),
-  ('30000000-0000-4000-8000-000000000143'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Paket seafood 2 orang', 'Paket', 75000, 10, 3, 'https://placehold.co/400x400/0f766e/ffffff?text=Paket+Seafood', true),
-  ('30000000-0000-4000-8000-000000000144'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Nasi putih', 'Pelengkap', 5000, 60, 10, 'https://placehold.co/400x400/0f766e/ffffff?text=Nasi', true),
-  ('30000000-0000-4000-8000-000000000145'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Es kelapa muda', 'Minuman', 12000, 25, 5, 'https://placehold.co/400x400/0f766e/ffffff?text=Es+Kelapa', true),
+  ('30000000-0000-4000-8000-000000000141'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Ikan bakar sambal kecap', 'Seafood', 28000, 20, 5, 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000142'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Cumi saus padang', 'Seafood', 32000, 15, 4, 'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000143'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Paket seafood 2 orang', 'Paket', 75000, 10, 3, 'https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000144'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Nasi putih', 'Pelengkap', 5000, 60, 10, 'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000145'::uuid, '20000000-0000-4000-8000-000000000014'::uuid, 'Es kelapa muda', 'Minuman', 12000, 25, 5, 'https://images.unsplash.com/photo-1536657464919-892534f60d6e?auto=format&fit=crop&w=800&h=800&q=75', true),
 
   -- Dapur Nasi Liwet Bu Euis
-  ('30000000-0000-4000-8000-000000000151'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Nasi liwet ayam komplit', 'Nasi', 25000, 35, 8, 'https://placehold.co/400x400/92400e/ffffff?text=Liwet+Ayam', true),
-  ('30000000-0000-4000-8000-000000000152'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Nasi liwet telur asin', 'Nasi', 20000, 30, 8, 'https://placehold.co/400x400/92400e/ffffff?text=Liwet+Telur', true),
-  ('30000000-0000-4000-8000-000000000153'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Ayam goreng serundeng', 'Lauk', 12000, 28, 6, 'https://placehold.co/400x400/92400e/ffffff?text=Ayam+Serundeng', true),
-  ('30000000-0000-4000-8000-000000000154'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Tahu tempe goreng', 'Lauk', 8000, 40, 8, 'https://placehold.co/400x400/92400e/ffffff?text=Tahu+Tempe', true),
-  ('30000000-0000-4000-8000-000000000155'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Es teh manis', 'Minuman', 5000, 50, 10, 'https://placehold.co/400x400/92400e/ffffff?text=Es+Teh', true),
+  ('30000000-0000-4000-8000-000000000151'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Nasi liwet ayam komplit', 'Nasi', 25000, 35, 8, 'https://images.unsplash.com/photo-1596560548464-f010549b84d7?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000152'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Nasi liwet telur asin', 'Nasi', 20000, 30, 8, 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000153'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Ayam goreng serundeng', 'Lauk', 12000, 28, 6, 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000154'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Tahu tempe goreng', 'Lauk', 8000, 40, 8, 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000155'::uuid, '20000000-0000-4000-8000-000000000015'::uuid, 'Es teh manis', 'Minuman', 5000, 50, 10, 'https://images.unsplash.com/photo-1499638673689-79a0b5115d87?auto=format&fit=crop&w=800&h=800&q=75', true),
 
   -- Smoothie & Salad Hijau
-  ('30000000-0000-4000-8000-000000000161'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Smoothie mangga pisang', 'Smoothie', 18000, 24, 5, 'https://placehold.co/400x400/166534/ffffff?text=Mangga+Pisang', true),
-  ('30000000-0000-4000-8000-000000000162'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Smoothie berry mix', 'Smoothie', 22000, 18, 5, 'https://placehold.co/400x400/166534/ffffff?text=Berry+Mix', true),
-  ('30000000-0000-4000-8000-000000000163'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Salad sayur ayam panggang', 'Salad', 28000, 14, 4, 'https://placehold.co/400x400/166534/ffffff?text=Salad+Ayam', true),
-  ('30000000-0000-4000-8000-000000000164'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Jus detox hijau', 'Jus', 16000, 20, 5, 'https://placehold.co/400x400/166534/ffffff?text=Detox+Hijau', true),
-  ('30000000-0000-4000-8000-000000000165'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Granola bowl', 'Salad', 24000, 12, 3, 'https://placehold.co/400x400/166534/ffffff?text=Granola+Bowl', true)
+  ('30000000-0000-4000-8000-000000000161'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Smoothie mangga pisang', 'Smoothie', 18000, 24, 5, 'https://images.unsplash.com/photo-1638176066666-ffb2f013c7dd?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000162'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Smoothie berry mix', 'Smoothie', 22000, 18, 5, 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000163'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Salad sayur ayam panggang', 'Salad', 28000, 14, 4, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000164'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Jus detox hijau', 'Jus', 16000, 20, 5, 'https://images.unsplash.com/photo-1610970881699-44a5587cabec?auto=format&fit=crop&w=800&h=800&q=75', true),
+  ('30000000-0000-4000-8000-000000000165'::uuid, '20000000-0000-4000-8000-000000000016'::uuid, 'Granola bowl', 'Salad', 24000, 12, 3, 'https://images.unsplash.com/photo-1494597564530-871f2b93ac55?auto=format&fit=crop&w=800&h=800&q=75', true)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.product_costs (product_id, store_id, hpp)
