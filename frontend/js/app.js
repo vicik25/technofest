@@ -267,21 +267,94 @@ function resetTransientDrafts() {
 
 registerSessionResetHook(resetTransientDrafts);
 
-function parseRoute() {
-  let raw = window.location.hash ? window.location.hash.slice(1) : '/';
-  if (!raw.startsWith('/')) raw = '/' + raw;
-  const [pathPart, queryPart = ''] = raw.split('?');
-  const params = Object.fromEntries(new URLSearchParams(queryPart).entries());
-  return { path: pathPart || '/', params };
+const ROUTE_ALIASES = new Map([
+  ['/cart', '/keranjang'],
+  ['/checkout', '/keranjang'],
+  ['/orders', '/pesanan'],
+  ['/account', '/akun'],
+  ['/login', '/masuk'],
+  ['/register', '/daftar'],
+  ['/owner/dashboard', '/owner'],
+  ['/owner/products', '/owner/produk'],
+  ['/owner/orders', '/owner/pesanan'],
+  ['/owner/reports', '/owner/laporan'],
+  ['/owner/simulation', '/owner/simulasi'],
+  ['/owner/settings', '/owner/pengaturan'],
+  ['/owner/setup', '/owner/setup'],
+  ['/pos', '/kasir'],
+  ['/admin/stores', '/admin'],
+]);
+
+const INTERNAL_ROUTE_ALIASES = new Map(
+  Array.from(ROUTE_ALIASES, ([internalPath, cleanPath]) => [cleanPath, internalPath])
+);
+
+function normalizePath(path) {
+  const normalized = `/${String(path || '/').replace(/^\/+|\/+$/g, '')}`;
+  return normalized === '/' ? '/' : normalized;
 }
 
-export function navigate(hashRoute) {
-  const target = hashRoute.startsWith('#') ? hashRoute : `#${hashRoute}`;
-  if (window.location.hash === target) {
-    renderApp();
-  } else {
-    window.location.hash = target;
+function toCleanPath(path) {
+  const normalized = normalizePath(path);
+  if (ROUTE_ALIASES.has(normalized)) return ROUTE_ALIASES.get(normalized);
+  if (normalized.startsWith('/store/')) return `/kedai/${normalized.slice('/store/'.length)}`;
+  if (normalized.startsWith('/venue/')) return `/foodcourt/${normalized.slice('/venue/'.length)}`;
+  return normalized;
+}
+
+function toInternalPath(path) {
+  const normalized = normalizePath(path);
+  if (INTERNAL_ROUTE_ALIASES.has(normalized)) return INTERNAL_ROUTE_ALIASES.get(normalized);
+  if (normalized.startsWith('/kedai/')) return `/store/${normalized.slice('/kedai/'.length)}`;
+  if (normalized.startsWith('/foodcourt/')) return `/venue/${normalized.slice('/foodcourt/'.length)}`;
+  return normalized;
+}
+
+function parseRoute() {
+  const legacyRoute = window.location.hash.startsWith('#/');
+  const routeUrl = legacyRoute
+    ? new URL(window.location.hash.slice(1), window.location.origin)
+    : new URL(window.location.href);
+  let pathname = routeUrl.pathname;
+
+  if (pathname === '/frontend' || pathname === '/frontend/' || pathname === '/frontend/index.html' || pathname === '/index.html') {
+    pathname = '/';
   }
+
+  const params = Object.fromEntries(routeUrl.searchParams.entries());
+  return {
+    path: toInternalPath(pathname),
+    cleanPath: toCleanPath(pathname),
+    params,
+    search: routeUrl.search,
+    hash: legacyRoute ? '' : routeUrl.hash,
+    legacyRoute,
+  };
+}
+
+function routeHref(route) {
+  const source = String(route || '/');
+  const parsed = new URL(source.startsWith('#') ? source.slice(1) : source, window.location.origin);
+  const cleanPath = toCleanPath(parsed.pathname);
+  return `${cleanPath}${parsed.search}${parsed.hash}`;
+}
+
+function normalizeRouteLinks(root) {
+  root.querySelectorAll('a[href^="#/"]').forEach((link) => {
+    link.href = routeHref(link.getAttribute('href'));
+    link.dataset.appRoute = '1';
+  });
+}
+
+export function navigate(route) {
+  const target = routeHref(route);
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (current === target) {
+    renderApp();
+    return;
+  }
+  window.history.pushState(null, '', target);
+  handleLocationNavigation();
 }
 
 function preserveFocusAroundRender(renderFn) {
@@ -382,6 +455,7 @@ function renderApp() {
 
   preserveFocusAroundRender(() => {
     appEl.innerHTML = html;
+    normalizeRouteLinks(appEl);
     removeLiveDemoControls(appEl);
     if (prevRoute !== path) {
       const target = appEl.querySelector('.main-public, .merchant-content, .pos-workspace, .admin-shell .page-section');
@@ -440,6 +514,7 @@ function openModal(innerHtml) {
       <div class="modal-card">${innerHtml}</div>
     </div>
   `;
+  normalizeRouteLinks(root);
   removeLiveDemoControls(root);
 }
 
@@ -509,8 +584,7 @@ function showShareStoreModal(storeId) {
   const { db } = getState();
   const store = db.stores.find((s) => s.id === storeId);
   if (!store) return;
-  const baseUrl = window.location.href.split('#')[0];
-  const shareUrl = `${baseUrl}#/store/${store.slug}`;
+  const shareUrl = new URL(toCleanPath(`/store/${store.slug}`), window.location.origin).href;
   const qrSvg = renderQrSvg(shareUrl, { size: 190, label: `QR Toko ${store.nama}` });
   const waShare = `https://wa.me/?text=${encodeURIComponent(`Yuk pesan makanan dari ${store.nama} di FINDINEER: ${shareUrl}`)}`;
 
@@ -799,6 +873,24 @@ function bindEvents() {
     const backdrop = e.target.closest('[data-modal-backdrop]');
     if (backdrop && e.target === backdrop) {
       closeModal();
+      return;
+    }
+
+    const routeLink = e.target.closest('a[data-app-route]');
+    if (
+      routeLink &&
+      (!routeLink.dataset.action || routeLink.dataset.action === 'close-modal') &&
+      e.button === 0 &&
+      !e.defaultPrevented &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.shiftKey &&
+      !e.altKey &&
+      (!routeLink.target || routeLink.target === '_self')
+    ) {
+      e.preventDefault();
+      if (routeLink.dataset.action === 'close-modal') closeModal();
+      navigate(routeLink.getAttribute('href'));
       return;
     }
 
@@ -2342,7 +2434,16 @@ function startHeroMotionLoop() {
 }
 
 let lastObservedPath = '/';
-async function handleHashNavigation() {
+
+function canonicalizeCurrentLocation() {
+  const route = parseRoute();
+  const target = `${route.cleanPath}${route.search}${route.hash}`;
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (current !== target) window.history.replaceState(null, '', target);
+}
+
+async function handleLocationNavigation() {
+  canonicalizeCurrentLocation();
   closeModal();
   const state = getState();
   const nextPath = parseRoute().path;
@@ -2497,7 +2598,9 @@ async function init() {
 
   lastObservedPath = parseRoute().path;
   initThemeListener(renderApp);
-  window.addEventListener('hashchange', handleHashNavigation);
+  canonicalizeCurrentLocation();
+  window.addEventListener('popstate', handleLocationNavigation);
+  window.addEventListener('hashchange', handleLocationNavigation);
   window.addEventListener('beforeunload', cleanupRealtime);
   subscribe(renderApp);
   bindEvents();

@@ -7,7 +7,7 @@ dan notifikasi. Frontend **vanilla HTML/CSS/JS** tanpa build step; backend memak
 
 ## Struktur folder
 
-- `frontend/`: aplikasi web (routing hash, view per peran, mode demo & live).
+- `frontend/`: aplikasi web (clean URL routing, view per peran, mode demo & live).
 - `backend/`: SQL migrasi, modul API, Edge Function push FCM, dan pengujian.
 - `backend/README.md`: detail skema, kebijakan RLS, dan cara menjalankan.
 
@@ -21,12 +21,16 @@ dan notifikasi. Frontend **vanilla HTML/CSS/JS** tanpa build step; backend memak
    `/backend/config.js` ikut tersaji:
 
    ```bash
-   python -m http.server 8000
-   # buka http://localhost:8000/
+   node dev-server.cjs
+   # buka http://127.0.0.1:8000/
    ```
 
-   Hosting juga harus menyajikan root repo sebagai document root agar frontend
-   dan modul `/backend/` dapat diakses.
+   Server pengembangan ini menggunakan Node.js built-ins dan melakukan
+   fallback route SPA ke `frontend/index.html`. VS Code Live Server tidak
+   mendukung rewrite tersebut: aset tetap dapat disajikan, tetapi akses langsung
+   atau refresh pada route seperti `/owner/produk` akan 404. Hosting perlu rewrite
+   yang setara dan root repo sebagai document root agar frontend serta modul
+   `/backend/` dapat diakses.
 
 Tanpa `backend/config.js`, aplikasi otomatis memakai database demo di
 `localStorage`.

@@ -20,7 +20,7 @@ frontend/
 │   ├── components.css                # Cards, uploaders, tables, Kanban, modals, skeletons
 │   └── motion.css                    # Purposeful transitions, hero stage, reduced-motion rules
 └── js/
-    ├── app.js                        # Hash router, global event delegation, modal orchestration
+    ├── app.js                        # Clean URL router, global event delegation, modal orchestration
     ├── state.js                      # Reactive state store + localStorage persistence
     ├── seedData.js                   # Deterministic local demo dataset (fallback when Supabase unconfigured)
     ├── utils.js                      # WA normalization, Maps validation, image compression, media resolution
@@ -40,33 +40,35 @@ frontend/
     └── pages/
         ├── homePage.js               # Public landing page (/)
         ├── marketplacePage.js        # Customer marketplace (/kedai)
-        ├── venuePage.js              # Foodcourt / Pujasera detail (/venue/:slug)
-        ├── storeDetailPage.js        # Store detail, menu, reviews & cart (/store/:slug)
+        ├── venuePage.js               # Foodcourt / Pujasera detail (/foodcourt/:slug)
+        ├── storeDetailPage.js        # Store detail, menu, reviews & cart (/kedai/:slug)
         ├── productDetailModal.js     # Product detail modal
-        ├── authPage.js               # Login & Registration (/login, /register)
-        ├── profilePage.js            # User profile, preferences & role switch (/account)
-        ├── cartCheckoutPage.js       # Cart & Checkout (/checkout, /cart)
-        ├── ordersPage.js             # Customer orders, proof upload, QR & reviews (/orders)
+        ├── authPage.js               # Login & Registration (/masuk, /daftar)
+        ├── profilePage.js            # User profile, preferences & role switch (/akun)
+        ├── cartCheckoutPage.js       # Cart & Checkout (/keranjang)
+        ├── ordersPage.js             # Customer orders, proof upload, QR & reviews (/pesanan)
         ├── merchantGuard.js          # Merchant/Store Owner role & store verification guard
         ├── merchantSetupPage.js      # Owner 2-step store registration (/owner/setup)
-        ├── merchantDashboardPage.js  # Owner overview & Business Simulation preview (/owner/dashboard)
-        ├── merchantProductsPage.js   # Owner products, stock & HPP management (/owner/products)
-        ├── merchantOrdersPage.js     # Owner Kanban orders & quick messages (/owner/orders)
-        ├── merchantReportsPage.js    # Owner sales/HPP profit reports & expenses (/owner/reports)
-        ├── merchantSettingsPage.js   # Owner store, logo/banner, payment, table & PIN settings (/owner/settings)
-        ├── simulationPage.js         # Dedicated Business Simulation page (/owner/simulation)
-        ├── posPage.js                # PIN-locked Cashier / POS terminal (/pos)
-        └── adminPage.js              # Platform Admin dashboard (/admin/stores)
+        ├── merchantDashboardPage.js  # Owner overview & Business Simulation preview (/owner)
+        ├── merchantProductsPage.js   # Owner products, stock & HPP management (/owner/produk)
+        ├── merchantOrdersPage.js     # Owner Kanban orders & quick messages (/owner/pesanan)
+        ├── merchantReportsPage.js   # Owner sales/HPP profit reports & expenses (/owner/laporan)
+        ├── merchantSettingsPage.js   # Owner store, logo/banner, payment, table & PIN settings (/owner/pengaturan)
+        ├── simulationPage.js         # Dedicated Business Simulation page (/owner/simulasi)
+        ├── posPage.js                # PIN-locked Cashier / POS terminal (/kasir)
+        └── adminPage.js              # Platform Admin dashboard (/admin)
 ```
 
 ## Running Locally
 
-Serve from the **repository root** (so `backend/config.js` and `backend/api.js` resolve when live mode is active):
+VS Code Live Server is a static file server and cannot rewrite clean application routes such as `/owner/produk` to the SPA entry point. It can serve the frontend assets, but direct route access and refresh will return 404. Use the included local development server for complete clean URL behavior:
 
 ```bash
-python -m http.server 8000
-# Open http://localhost:8000/ (redirects to /frontend/)
+node dev-server.cjs
+# Open http://127.0.0.1:8000/
 ```
+
+The server uses Node.js built-ins, serves the repository root (so `backend/config.js` and `backend/api.js` resolve in live mode), and falls back to `frontend/index.html` for application routes. Production hosting needs an equivalent SPA rewrite to that entry point. Old hash routes and English paths are normalized to their clean URL equivalents.
 
 The checked-in `frontend/index.html` enables demo controls and local fallback for development. Demo quick-login uses seeded Supabase demo accounts while live mode is connected; if Supabase is unavailable, the app uses the local demo database in `localStorage`. Set `FINDINEER_ENABLE_DEMO_TOOLS` and `FINDINEER_ALLOW_DEMO_FALLBACK` to `false` before deploying a production build, and remove or disable seeded demo accounts in Supabase.
 
