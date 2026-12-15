@@ -17,12 +17,16 @@ dan notifikasi. Frontend **vanilla HTML/CSS/JS** tanpa build step; backend memak
    Editor Supabase (lihat `backend/README.md`).
 2. Salin `backend/config.example.js` menjadi `backend/config.js`, isi `url` dan
    `anonKey`.
-3. Sajikan dari **root repo** agar `/backend/config.js` ikut tersaji:
+3. Sajikan dari **root repo** agar halaman utama langsung membuka aplikasi dan
+   `/backend/config.js` ikut tersaji:
 
    ```bash
    python -m http.server 8000
-   # buka http://localhost:8000/frontend/
+   # buka http://localhost:8000/
    ```
+
+   Hosting juga harus menyajikan root repo sebagai document root agar frontend
+   dan modul `/backend/` dapat diakses.
 
 Tanpa `backend/config.js`, aplikasi otomatis memakai database demo di
 `localStorage`.

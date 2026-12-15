@@ -65,7 +65,7 @@ Serve from the **repository root** (so `backend/config.js` and `backend/api.js` 
 
 ```bash
 python -m http.server 8000
-# Open http://localhost:8000/frontend/
+# Open http://localhost:8000/ (redirects to /frontend/)
 ```
 
 The checked-in `frontend/index.html` enables demo controls and local fallback for development. Demo quick-login uses seeded Supabase demo accounts while live mode is connected; if Supabase is unavailable, the app uses the local demo database in `localStorage`. Set `FINDINEER_ENABLE_DEMO_TOOLS` and `FINDINEER_ALLOW_DEMO_FALLBACK` to `false` before deploying a production build, and remove or disable seeded demo accounts in Supabase.

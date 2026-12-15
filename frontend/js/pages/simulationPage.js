@@ -252,6 +252,41 @@ function formatSimulationVolume(value) {
   return Number(value).toLocaleString('id-ID', { maximumFractionDigits: 2 });
 }
 
+export function buildSimulationHelpModalHtml() {
+  return `
+    <div class="row-between">
+      <h2 class="font-display" style="font-size:1.2rem;color:var(--ink);">Panduan istilah simulasi</h2>
+      <button type="button" class="btn btn-sm btn-outline" data-action="close-modal">Tutup</button>
+    </div>
+    <p class="text-muted" style="font-size:0.86rem;">Simulasi membantu membandingkan pilihan, bukan meramalkan penjualan. Hasilnya mengikuti angka yang Anda masukkan.</p>
+
+    <section class="paper-well stack-sm">
+      <strong>Angka yang bisa diubah</strong>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>HPP per unit</strong> adalah biaya untuk membuat satu porsi, seperti bahan dan proses produksi. Total HPP simulasi menjumlahkan biaya bahan dan produksi tambahan.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Biaya variabel per unit</strong> adalah biaya tambahan yang muncul setiap porsi terjual, misalnya kemasan atau komisi platform. Jangan masukkan biaya yang sudah dihitung dalam HPP dua kali.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Biaya tetap per bulan</strong> adalah biaya toko yang tidak banyak berubah mengikuti jumlah porsi, seperti sewa. Nilai awal dari biaya tercatat atau perkiraan perlu disesuaikan jika belum lengkap.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Target penjualan per hari</strong> adalah asumsi jumlah porsi yang terjual. Jika ada transaksi 30 hari, angka awal memakai rata-rata transaksi tersebut; jika belum ada, angka awal hanya perkiraan.</p>
+    </section>
+
+    <section class="paper-well stack-sm">
+      <strong>Cara membaca hasil</strong>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Omzet</strong> adalah harga jual dikali jumlah porsi, sebelum biaya dikurangi.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Laba per unit (sebelum biaya variabel)</strong> adalah harga jual dikurangi HPP. <strong>Margin kotor</strong> adalah laba tersebut sebagai persentase dari harga jual.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Kontribusi per unit</strong> adalah harga jual dikurangi HPP dan biaya variabel. Nilai ini membantu menutup biaya tetap.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>BEP / titik impas</strong> adalah perkiraan jumlah porsi untuk menutup biaya tetap: biaya tetap bulanan dibagi kontribusi per unit. Jika kontribusi nol atau negatif, BEP tidak dapat dicapai dengan harga dan biaya saat ini.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Estimasi laba bersih</strong> adalah omzet dikurangi HPP, biaya variabel, dan biaya tetap. <strong>Estimasi capai BEP</strong> membandingkan jumlah porsi BEP dengan target penjualan harian; hasil aktual bisa berbeda.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Balik modal awal</strong> memperkirakan berapa bulan untuk menutup modal awal dari estimasi laba bersih bulanan. Angka ini hanya tersedia jika laba bersihnya positif.</p>
+    </section>
+
+    <section class="paper-well stack-sm">
+      <strong>Skenario dan ringkasan</strong>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Konservatif, realistis, optimistis</strong> memakai 75%, 100%, dan 130% dari target penjualan harian. Ini perbandingan asumsi, bukan prediksi.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Ringkasan semua menu</strong> membandingkan transaksi 30 hari. Median dan label di atas/bawah hanya membandingkan menu di toko Anda, bukan jaminan suatu menu akan laris.</p>
+      <p class="text-muted" style="font-size:0.84rem;"><strong>Skenario seluruh toko</strong> mengubah harga menu terpilih dengan persentase sama dan menganggap volume penjualan tetap. Periksa HPP serta biaya yang belum tercatat sebelum mengambil keputusan.</p>
+    </section>
+  `;
+}
+
 export function renderOwnerSimulation() {
   const { store, errorHtml } = requireOwnerStore();
   if (errorHtml) return errorHtml;
@@ -770,6 +805,7 @@ export function renderOwnerSimulation() {
       <div class="row-wrap" style="gap:6px;">
         <span class="badge badge-warn">3 Skenario</span>
         <span class="badge badge-ok">BEP Otomatis</span>
+        <button type="button" class="btn btn-sm btn-outline" data-action="sim-help" aria-haspopup="dialog">Panduan istilah</button>
       </div>
     </div>
 

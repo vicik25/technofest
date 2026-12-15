@@ -92,6 +92,7 @@ import { buildReportCsv, renderOwnerReports, reportFilterDraft } from './pages/m
 import { renderOwnerSettings, settingsDraft } from './pages/merchantSettingsPage.js';
 import {
   buildSimulationBaseline,
+  buildSimulationHelpModalHtml,
   getSimulationPriceChanges,
   renderOwnerSimulation,
   simulationDraft,
@@ -913,6 +914,11 @@ async function handleActionClick(el, event) {
 
     if (action === 'open-merchant-more') {
       showMerchantMoreModal();
+      return;
+    }
+
+    if (action === 'sim-help') {
+      openModal(buildSimulationHelpModalHtml());
       return;
     }
 
