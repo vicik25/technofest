@@ -166,8 +166,10 @@ export async function signInWithWa({ noWa, password }) {
   return getCurrentProfile();
 }
 
-export async function demoQuickLogin(role) {
+export async function demoQuickLogin(roleOrOpts) {
   const seq = ++authActionSeq;
+  const opts = typeof roleOrOpts === 'string' ? { role: roleOrOpts } : (roleOrOpts || {});
+  const { role, noWa } = opts;
   runSessionResetHooks();
   if (isLive()) {
     if (typeof window === 'undefined' || window.FINDINEER_ENABLE_DEMO_TOOLS !== true) {
@@ -177,7 +179,10 @@ export async function demoQuickLogin(role) {
     return seq === authActionSeq ? profile : getCurrentProfile();
   }
   const state = getState();
-  const target = state.db.profiles.find((p) => p.role === role);
+  const normalizedWa = noWa ? normalizeWaNumber(noWa) : null;
+  const target = normalizedWa
+    ? state.db.profiles.find((p) => p.no_wa === normalizedWa)
+    : state.db.profiles.find((p) => p.role === role);
   if (!target) throw new Error('Akun demo tidak ditemukan.');
   state.session.userId = target.id;
   state.session.posUnlockedStoreId = null;
