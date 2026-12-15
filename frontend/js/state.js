@@ -5,7 +5,7 @@
 
 import { createInitialDatabase } from './seedData.js';
 
-const STORAGE_DB_KEY = 'findineer_demo_db_v2';
+const STORAGE_DB_KEY = 'findineer_demo_db_v3';
 const STORAGE_CART_KEY = 'findineer_guest_cart_v1';
 const STORAGE_SESSION_KEY = 'findineer_session_v1';
 const STORAGE_BOOKING_KEY = 'findineer_active_foodcourt_booking_v1';
