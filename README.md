@@ -28,9 +28,10 @@ dan notifikasi. Frontend **vanilla HTML/CSS/JS** tanpa build step; backend memak
    Server pengembangan ini menggunakan Node.js built-ins dan melakukan
    fallback route SPA ke `frontend/index.html`. VS Code Live Server tidak
    mendukung rewrite tersebut: aset tetap dapat disajikan, tetapi akses langsung
-   atau refresh pada route seperti `/owner/produk` akan 404. Hosting perlu rewrite
-   yang setara dan root repo sebagai document root agar frontend serta modul
-   `/backend/` dapat diakses.
+   atau refresh pada route seperti `/owner/produk` akan 404. Untuk Vercel, file
+   `vercel.json` di root repo mengarahkan route aplikasi ke `frontend/index.html`.
+   Pastikan Vercel menggunakan root repo sebagai **Root Directory**, agar file
+   frontend serta modul `/backend/` tetap tersedia.
 
 Tanpa `backend/config.js`, aplikasi otomatis memakai database demo di
 `localStorage`.

@@ -20,8 +20,12 @@ backend/
 │   ├── 14_security_hardening.sql perbaikan keamanan guard trigger & webhook
 │   ├── 15_owner_upgrade.sql     naikkan akun menjadi pemilik sebelum setup toko
 │   ├── 16_admin_ops_payment_timeout_push.sql admin, tenggat bayar, antrean FCM
-│   └── 17_atomic_product_costs.sql simpan produk dan HPP dalam satu transaksi
-│   └── 18_optional_simulation_alerts.sql skenario acuan, peringatan opsional, histori harga
+│   ├── 17_atomic_product_costs.sql simpan produk dan HPP dalam satu transaksi
+│   ├── 18_optional_simulation_alerts.sql skenario acuan, peringatan opsional, histori harga
+│   ├── 19_auto_verify_unique_store_name.sql verifikasi otomatis toko unik
+│   ├── 20_seed_three_new_stores.sql  data demo tiga toko tambahan
+│   ├── 21_fill_seed_media.sql        isi/perbaiki media toko dan menu demo
+│   └── 22_override_selected_media.sql URL media pilihan per toko/menu
 ├── supabase/functions/send-fcm/ Edge Function pengirim push FCM
 ├── supabase/functions/evaluate-business-alerts/ evaluator harian penyimpangan simulasi
 ├── api.js                       pintu masuk tunggal untuk frontend
@@ -51,6 +55,19 @@ backend/
 3. Salin `config.example.js` menjadi `config.js`, lalu isi `url` dan `anonKey`.
    File `config.js` sudah diabaikan Git.
 4. Akun dummy: sandi `password123`, PIN kasir `1234`.
+
+Untuk mengisi foto toko/menu demo yang masih placeholder, jalankan
+`supabase/21_fill_seed_media.sql` setelah data toko dan produk terkait tersedia.
+Skrip ini mengisi URL kosong, placeholder, atau fallback untuk Kopi Senja,
+Warung Ayam Geprek Pesisir, dan menu terkait. Untuk Seafood Bakar Teh Nia,
+Dapur Nasi Liwet Bu Euis, dan Smoothie & Salad Hijau, skrip juga mengganti URL
+media seed bawaan dengan foto yang lebih sesuai; URL lain yang sudah diisi
+tidak ditimpa. URL foto merujuk ke Unsplash, tidak mengunggah file ke Supabase
+Storage.
+
+Untuk memakai URL gambar pilihan sendiri pada toko dan produk tertentu, jalankan
+`supabase/22_override_selected_media.sql` setelah skrip 21. Skrip ini sengaja
+mengganti media untuk baris yang disebutkan secara eksplisit.
 
 Untuk production, jangan memasukkan akun dan transaksi contoh dari
 `06_realtime_and_seed.sql` atau `13_seed_payment.sql`. File 06 juga mengatur

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/owner", "destination": "/frontend/index.html" },
+    { "source": "/owner/:path*", "destination": "/frontend/index.html" },
+    { "source": "/admin", "destination": "/frontend/index.html" },
+    { "source": "/admin/:path*", "destination": "/frontend/index.html" },
+    { "source": "/kedai", "destination": "/frontend/index.html" },
+    { "source": "/kedai/:path*", "destination": "/frontend/index.html" },
+    { "source": "/foodcourt/:path*", "destination": "/frontend/index.html" },
+    { "source": "/store/:path*", "destination": "/frontend/index.html" },
+    { "source": "/venue/:path*", "destination": "/frontend/index.html" },
+    { "source": "/kasir", "destination": "/frontend/index.html" },
+    { "source": "/pos", "destination": "/frontend/index.html" },
+    { "source": "/keranjang", "destination": "/frontend/index.html" },
+    { "source": "/cart", "destination": "/frontend/index.html" },
+    { "source": "/checkout", "destination": "/frontend/index.html" },
+    { "source": "/pesanan", "destination": "/frontend/index.html" },
+    { "source": "/orders", "destination": "/frontend/index.html" },
+    { "source": "/akun", "destination": "/frontend/index.html" },
+    { "source": "/account", "destination": "/frontend/index.html" },
+    { "source": "/masuk", "destination": "/frontend/index.html" },
+    { "source": "/login", "destination": "/frontend/index.html" },
+    { "source": "/daftar", "destination": "/frontend/index.html" },
+    { "source": "/register", "destination": "/frontend/index.html" }
+  ]
+}
