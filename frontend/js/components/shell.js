@@ -43,7 +43,7 @@ export function renderPublicShell(activeRoute, contentHtml) {
       <header class="site-header">
         <div class="container site-header-inner">
           <a href="#/" class="brand-link">
-            <span class="brand-mark brand-mark-image"><img src="./assets/images/logo.png" alt="" /></span>
+            <span class="brand-mark brand-mark-image"><img src="./assets/images/brand-logo.png" alt="" /></span>
             <span>FINDINEER</span>
           </a>
 
@@ -244,7 +244,7 @@ export function renderMerchantShell(activePath, title, bodyHtml) {
       <aside class="merchant-sidebar">
         <div class="stack-md">
           <a href="#/" class="brand-link" style="color:var(--on-rail-text);">
-            <span class="brand-mark">${ICONS.brand}</span>
+            <span class="brand-mark brand-mark-image"><img src="./assets/images/brand-logo.png" alt="" /></span>
             <span>FINDINEER</span>
           </a>
 

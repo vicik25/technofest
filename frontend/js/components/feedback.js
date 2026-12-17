@@ -47,7 +47,7 @@ export function renderBootSkeleton() {
       <header class="site-header">
         <div class="container site-header-inner">
           <div class="row-wrap" style="gap:10px;">
-            <span class="brand-mark brand-mark-image"><img src="./assets/images/logo.png" alt="" /></span>
+            <span class="brand-mark brand-mark-image"><img src="./assets/images/brand-logo.png" alt="" /></span>
             <strong class="font-display">FINDINEER</strong>
           </div>
           <div class="row-wrap" style="gap:10px;">
@@ -84,7 +84,7 @@ export function renderMarketplaceSkeleton() {
     <div class="public-shell" aria-busy="true" aria-label="Memuat daftar kedai">
       <header class="site-header">
         <div class="container site-header-inner">
-          <span class="brand-link"><span class="brand-mark brand-mark-image"><img src="./assets/images/logo.png" alt="" /></span><span>FINDINEER</span></span>
+          <span class="brand-link"><span class="brand-mark brand-mark-image"><img src="./assets/images/brand-logo.png" alt="" /></span><span>FINDINEER</span></span>
           <div class="skeleton" style="width:120px;height:32px;border-radius:8px;"></div>
         </div>
       </header>
@@ -109,7 +109,7 @@ export function renderStoreDetailSkeleton() {
     <div class="public-shell" aria-busy="true" aria-label="Memuat toko">
       <header class="site-header">
         <div class="container site-header-inner">
-          <span class="brand-link"><span class="brand-mark brand-mark-image"><img src="./assets/images/logo.png" alt="" /></span><span>FINDINEER</span></span>
+          <span class="brand-link"><span class="brand-mark brand-mark-image"><img src="./assets/images/brand-logo.png" alt="" /></span><span>FINDINEER</span></span>
         </div>
       </header>
       <div class="container page-section stack-lg">
@@ -242,7 +242,7 @@ export function renderPageSkeleton(targetPath = '/') {
     <div class="public-shell" aria-busy="true" aria-label="Memuat halaman">
       <header class="site-header">
         <div class="container site-header-inner">
-          <span class="brand-link"><span class="brand-mark brand-mark-image"><img src="./assets/images/logo.png" alt="" /></span><span>FINDINEER</span></span>
+          <span class="brand-link"><span class="brand-mark brand-mark-image"><img src="./assets/images/brand-logo.png" alt="" /></span><span>FINDINEER</span></span>
           <div class="skeleton" style="width:110px;height:32px;"></div>
         </div>
       </header>

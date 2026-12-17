@@ -19,7 +19,7 @@ export function renderAuthPage({ mode = 'login', defaultRole = 'customer', redir
         <div class="auth-cobalt-pane">
           <div class="stack-md">
             <div class="row-wrap">
-              <span class="brand-mark">${ICONS.brand}</span>
+              <span class="brand-mark brand-mark-image"><img src="./assets/images/brand-logo.png" alt="" /></span>
               <strong class="font-display" style="font-size:1.3rem;">FINDINEER</strong>
             </div>
             <h1 class="hero-title" style="font-size:2.05rem;color:var(--on-hero-text);line-height:1.12;">

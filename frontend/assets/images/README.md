@@ -1,7 +1,7 @@
 # FINDINEER Culinary Illustration & Media Assets
 
 ## Brand Identity
-- `logo.png`: Storefront mark displayed beside FINDINEER in the public navigation and loading headers.
+- `brand-logo.png`: Storefront mark displayed in the browser tab, public navigation and loading headers, login page, and owner sidebar.
 
 ## Original Vector Food Art
 - `dish-showcase.svg`: Reference triptych of the FINDINEER Neo-Brutalist bold-ink illustration language (`#FAF0DA`, `#DF1E1A`, `#F7B917`, `#5EC3EC`, `#FB84B3`, `#59CCA3`, `#141414`).
